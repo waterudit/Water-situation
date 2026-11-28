@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Content Security Policy (CSP) เพื่อความปลอดภัยสูงสุดในการโหลดทรัพยากร -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https:; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https:; connect-src 'self' https:;">
+    <title>สถานการณ์น้ำและการบริหารจัดการน้ำในเขตจังหวัดอุตรดิตถ์</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Sarabun & Prompt -->
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SheetJS (xlsx library for parsing and exporting Excel) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Leaflet CSS & JS for Interactive Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        rid: {
+                            blue: '#004282',
+                            dark: '#002855',
+                            light: '#0074d9',
+                            sky: '#e6f2ff',
+                            accent: '#00bcd4',
+                            cardBg: '#f8fafc'
+                        }
+                    },
+                    fontFamily: {
+                        prompt: ['Prompt', 'sans-serif'],
+                        sarabun: ['Sarabun', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Prompt', 'Sarabun', sans-serif;
+            background-color: #0b1e36;
+            color: #1e293b;
+        }
+        .dashboard-bg {
+            background: linear-gradient(135deg, #0b1f3a 0%, #102a4c 100%);
+        }
+        .kpi-card {
+            background: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+            border: 1px solid #e2e8f0;
+            transition: all 0.2s ease-in-out;
+        }
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 4px;
+        }
+        #uttaraditMap {
+            height: 450px;
+            width: 100%;
+            z-index: 1;
+        }
+        .leaflet-popup-content img {
+            width: 100%;
+            height: 120px;
+            object-fit: cover;
+            border-radius: 6px;
+            margin-top: 6px;
+        }
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            body {
+                background: white !important;
+                color: black !important;
+            }
+            .dashboard-container {
+                box-shadow: none !important;
+                border: none !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                padding: 0 !important;
+            }
+        }
+    </style>
+</head>
+<body class="dashboard-bg min-h-screen p-2 sm:p-4 lg:p-6 text-slate-800">
+
+    <!-- Top Toolbar (Control Panel) -->
+    <div class="max-w-[1600px] mx-auto mb-4 no-print flex flex-wrap items-center justify-between gap-3 bg-slate-900/85 backdrop-blur border border-slate-700/60 p-3 rounded-xl shadow-lg text-white">
+        <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-lg bg-white flex items-center justify-center overflow-hidden shadow border border-slate-700">
+                <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Emblem_of_the_Royal_Irrigation_Department.svg/960px-Emblem_of_the_Royal_Irrigation_Department.svg.png" alt="Logo" class="w-full h-full object-contain">
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="font-bold text-sm sm:text-base leading-tight">ระบบบริหารจัดการและติดตามข้อมูลสถานการณ์น้ำ</h1>
+                    <span id="adminStatusBadge" class="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-slate-700 text-slate-300 border border-slate-600">
+                        <i class="fa-solid fa-eye mr-1"></i>โหมดผู้ชม (อ่านอย่างเดียว)
+                    </span>
+                </div>
+                <p class="text-xs text-slate-400">โครงการชลประทานอุตรดิตถ์ สำนักงานชลประทานที่ 3</p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <!-- Admin Controls (Visible only when logged in as Admin) -->
+            <label class="admin-only hidden cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-medium px-3 py-2 rounded-lg transition-all flex items-center space-x-1.5 shadow">
+                <i class="fa-solid fa-file-excel text-base"></i>
+                <span>นำเข้าไฟล์ Excel (ชีทนักศึกษา)</span>
+                <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleFileUpload(event)">
+            </label>
+
+            <button type="button" onclick="openDataEditorModal()" class="admin-only hidden bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-medium px-3 py-2 rounded-lg transition-all flex items-center space-x-1.5 shadow">
+                <i class="fa-solid fa-pen-to-square"></i>
+                <span>แก้ไขข้อมูลสด</span>
+            </button>
+
+            <button type="button" onclick="resetToDefaultData()" class="admin-only hidden bg-rose-700 hover:bg-rose-600 text-white text-xs sm:text-sm font-medium px-3 py-2 rounded-lg transition-all flex items-center space-x-1.5 shadow" title="ล้างข้อมูลที่แก้ไขและกลับเป็นค่าเริ่มต้น">
+                <i class="fa-solid fa-rotate-left"></i>
+                <span>รีเซ็ตค่าเริ่มต้น</span>
+            </button>
+
+            <!-- Public / Admin Toggle Controls -->
+            <button type="button" onclick="downloadExcelTemplate()" class="bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-medium px-3 py-2 rounded-lg transition-all flex items-center space-x-1.5 shadow" title="ดาวน์โหลดไฟล์ตัวอย่างสำหรับกรอกข้อมูล">
+                <i class="fa-solid fa-download"></i>
+                <span>แม่แบบ Excel</span>
+            </button>
+
+            <button type="button" onclick="window.print()" class="bg-amber-600 hover:bg-amber-500 text-white text-xs sm:text-sm font-medium px-3 py-2 rounded-lg transition-all flex items-center space-x-1.5 shadow">
+                <i class="fa-solid fa-print"></i>
+                <span>พิมพ์รายงาน / PDF</span>
+            </button>
+
+            <button type="button" id="btnAdminLogin" onclick="openAdminLoginModal()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-medium px-3 py-2 rounded-lg transition-all flex items-center space-x-1.5 shadow border border-indigo-400/40">
+                <i class="fa-solid fa-lock"></i>
+                <span>เข้าสู่ระบบแอดมิน</span>
+            </button>
+
+            <button type="button" id="btnAdminLogout" onclick="logoutAdmin()" class="hidden bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs sm:text-sm font-medium px-3 py-2 rounded-lg transition-all flex items-center space-x-1.5 shadow border border-amber-400/40">
+                <i class="fa-solid fa-right-from-bracket"></i>
+                <span>ออกจากระบบแอดมิน</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Dashboard Paper Sheet Container -->
+    <div class="dashboard-container max-w-[1600px] mx-auto bg-slate-100 rounded-2xl shadow-2xl overflow-hidden border border-slate-300">
+
+        <!-- HEADER SECTION -->
+        <header class="bg-gradient-to-r from-blue-900 via-blue-800 to-indigo-900 text-white p-4 sm:p-6 border-b-4 border-amber-400 relative">
+            <div class="flex flex-col md:flex-row items-center justify-between gap-4">
+                <div class="flex items-center space-x-4 text-center md:text-left">
+                    <div class="w-16 h-16 sm:w-20 sm:h-20 flex-shrink-0 bg-white p-1 rounded-full shadow-xl border-2 border-amber-400 flex items-center justify-center overflow-hidden">
+                        <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Emblem_of_the_Royal_Irrigation_Department.svg/960px-Emblem_of_the_Royal_Irrigation_Department.svg.png" alt="โลโก้กรมชลประทาน" class="w-full h-full object-contain">
+                    </div>
+                    <div>
+                        <h1 class="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-wide drop-shadow-md">
+                            สถานการณ์น้ำและการบริหารจัดการน้ำในเขตจังหวัดอุตรดิตถ์
+                        </h1>
+                        <p class="text-amber-300 font-semibold text-sm sm:text-base mt-0.5 tracking-wider">
+                            โครงการชลประทานอุตรดิตถ์ สำนักงานชลประทานที่ 3
+                        </p>
+                    </div>
+                </div>
+
+                <div class="bg-blue-950/80 border border-blue-400/40 rounded-xl px-4 py-2 text-center shadow-inner">
+                    <span class="text-xs text-blue-200 flex items-center justify-center gap-1.5 uppercase font-medium">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                        <span>วันที่อัปเดตข้อมูล (Real-Time)</span>
+                    </span>
+                    <span id="displayDate" class="text-sm sm:text-base font-bold text-amber-400"></span>
+                </div>
+            </div>
+        </header>
+
+        <!-- DASHBOARD BODY CONTENT -->
+        <main class="p-3 sm:p-5 lg:p-6 space-y-5">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                <!-- LEFT COLUMN (7 COLS) -->
+                <div class="lg:col-span-7 flex flex-col justify-between space-y-5">
+                    <!-- SECTION 1: เขื่อนสิริกิติ์ -->
+                    <div class="bg-white rounded-xl shadow-md border border-slate-200 overflow-hidden">
+                        <div class="bg-blue-900 text-white px-4 py-2.5 font-bold text-base sm:text-lg flex items-center justify-between">
+                            <div class="flex items-center space-x-2">
+                                <span class="w-6 h-6 rounded-full bg-amber-400 text-blue-950 flex items-center justify-center font-black text-xs">1</span>
+                                <span>สถานการณ์น้ำในอ่างเก็บน้ำ (ขนาดใหญ่)</span>
+                            </div>
+                            <span class="text-xs bg-blue-800 text-blue-100 px-2 py-1 rounded">1 แห่ง</span>
+                        </div>
+
+                        <div class="p-4">
+                            <div class="flex flex-col sm:flex-row gap-4 items-center mb-4">
+                                <div class="w-full sm:w-2/5 h-36 bg-slate-800 rounded-lg overflow-hidden relative group shadow">
+                                    <img src="https://static.thairath.co.th/media/dFQROr7oWzulq5Fa6rfg2FD2JqQfrkmK6pocFmuNFneRs9ix9iVgn2vXqYwmXpTZFqx.webp" alt="เขื่อนสิริกิติ์" class="w-full h-full object-cover group-hover:scale-105 transition-all duration-500" id="sirikitImg" onerror="this.src='https://placehold.co/600x400/004282/ffffff?text=SIRIKIT+DAM'">
+                                    <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-2.5">
+                                        <h3 class="text-white font-bold text-lg" id="sirikitName">เขื่อนสิริกิติ์</h3>
+                                    </div>
+                                </div>
+
+                                <div class="w-full sm:w-3/5 space-y-2 text-xs sm:text-sm">
+                                    <div class="flex justify-between items-center p-2 bg-slate-50 rounded border border-slate-200">
+                                        <span class="text-slate-600 font-medium"><i class="fa-solid fa-ruler-vertical text-blue-600 mr-1.5"></i>ความจุที่ระดับเก็บกัก</span>
+                                        <span class="font-bold text-slate-800"><span id="sirikitCapacity">9,510</span> ล้าน ลบ.ม.</span>
+                                    </div>
+                                    <div class="flex justify-between items-center p-2 bg-slate-50 rounded border border-slate-200">
+                                        <span class="text-slate-600 font-medium"><i class="fa-solid fa-water text-blue-600 mr-1.5"></i>ระดับน้ำที่ระดับเก็บกัก</span>
+                                        <span class="font-bold text-slate-800"><span id="sirikitMaxLevel">+162.00</span> ม.รทก.</span>
+                                    </div>
+                                    <div class="flex justify-between items-center p-2 bg-blue-50 rounded border border-blue-200">
+                                        <span class="text-blue-900 font-semibold"><i class="fa-solid fa-gauge-high text-blue-700 mr-1.5"></i>ระดับน้ำในอ่างปัจจุบัน</span>
+                                        <span class="font-bold text-blue-900"><span id="sirikitCurrentLevel">+153.94</span> ม.รทก.</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                <div class="bg-gradient-to-b from-blue-50 to-white border-2 border-blue-200 rounded-xl p-2.5 text-center shadow-sm">
+                                    <div class="text-xs text-slate-600 font-semibold mb-1">ปริมาณน้ำเก็บกัก</div>
+                                    <div class="text-lg sm:text-xl font-extrabold text-blue-900" id="sirikitVolStorage">7,536.46</div>
+                                    <div class="text-[11px] font-medium text-slate-500 mb-1.5">ล้าน ลบ.ม.</div>
+                                    <div class="inline-block bg-blue-900 text-amber-400 font-bold text-[11px] px-2.5 py-0.5 rounded-full shadow-sm">
+                                        คิดเป็น <span id="sirikitPctStorage">79.25</span> %
+                                    </div>
+                                </div>
+
+                                <div class="bg-gradient-to-b from-sky-50 to-white border-2 border-sky-200 rounded-xl p-2.5 text-center shadow-sm">
+                                    <div class="text-xs text-slate-600 font-semibold mb-1">ปริมาณน้ำใช้การ</div>
+                                    <div class="text-lg sm:text-xl font-extrabold text-sky-900" id="sirikitVolUsable">4,686.46</div>
+                                    <div class="text-[11px] font-medium text-slate-500 mb-1.5">ล้าน ลบ.ม.</div>
+                                    <div class="inline-block bg-sky-800 text-amber-300 font-bold text-[11px] px-2.5 py-0.5 rounded-full shadow-sm">
+                                        คิดเป็น <span id="sirikitPctUsable">70.37</span> %
+                                    </div>
+                                </div>
+
+                                <div class="bg-gradient-to-b from-emerald-50 to-white border-2 border-emerald-200 rounded-xl p-2.5 text-center shadow-sm">
+                                    <div class="text-xs text-slate-600 font-semibold mb-1">ปริมาณน้ำไหลเข้า</div>
+                                    <div class="text-lg sm:text-xl font-extrabold text-emerald-800" id="sirikitVolInflow">6.27</div>
+                                    <div class="text-[11px] font-medium text-slate-500 mb-1.5">ล้าน ลบ.ม.</div>
+                                    <div class="text-[11px] text-emerald-700 bg-emerald-100 font-medium px-2 py-0.5 rounded">
+                                        <i class="fa-solid fa-arrow-down-left text-xs mr-1"></i>ไหลเข้าอ่าง
+                                    </div>
+                                </div>
+
+                                <div class="bg-gradient-to-b from-rose-50 to-white border-2 border-rose-200 rounded-xl p-2.5 text-center shadow-sm">
+                                    <div class="text-xs text-slate-600 font-semibold mb-1">ปริมาณน้ำระบาย</div>
+                                    <div class="text-lg sm:text-xl font-extrabold text-rose-800" id="sirikitVolOutflow">24.02</div>
+                                    <div class="text-[11px] font-medium text-slate-500 mb-1.5">ล้าน ลบ.ม.</div>
+                                    <div class="text-[11px] text-rose-700 bg-rose-100 font-medium px-2 py-0.5 rounded">
+                                        <i class="fa-solid fa-truck-droplet text-xs mr-1"></i>ระบายการใช้น้ำ
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SECTION 2: อ่างเก็บน้ำ (ขนาดกลาง) -->
+                    <div class="space-y-3">
+                        <div class="bg-blue-900 text-white px-4 py-2 rounded-xl font-bold text-base sm:text-lg flex items-center justify-between shadow">
+                            <div class="flex items-center space-x-2">
+                                <span class="w-6 h-6 rounded-full bg-amber-400 text-blue-950 flex items-center justify-center font-black text-xs">2</span>
+                                <span>สถานการณ์น้ำในอ่างเก็บน้ำ (ขนาดกลาง)</span>
+                            </div>
+                            <span class="text-xs bg-blue-800 text-blue-100 px-2 py-1 rounded">3 แห่ง</span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3" id="mediumDamsContainer"></div>
+                    </div>
+
+                    <!-- SECTION 3: อ่างเก็บน้ำขนาดเล็ก 35 แห่ง -->
+                    <div class="bg-white rounded-xl shadow-md border border-slate-200 overflow-hidden">
+                        <div class="bg-blue-900 text-white px-4 py-2 font-bold text-sm sm:text-base flex items-center justify-between">
+                            <div class="flex items-center space-x-2">
+                                <span class="w-6 h-6 rounded-full bg-amber-400 text-blue-950 flex items-center justify-center font-black text-xs">3</span>
+                                <span>สถานการณ์น้ำในอ่างเก็บน้ำขนาดเล็ก 35 แห่ง</span>
+                            </div>
+                        </div>
+
+                        <div class="p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                            <div class="sm:col-span-4 h-24 bg-slate-200 rounded-lg overflow-hidden relative shadow-sm">
+                                <img src="https://images.unsplash.com/photo-1574943320219-553eb213f72d?auto=format&fit=crop&w=400&q=80" class="w-full h-full object-cover" alt="อ่างขนาดเล็ก" onerror="this.src='https://placehold.co/400x200/004282/ffffff?text=SMALL+DAMS'">
+                                <div class="absolute inset-0 bg-blue-950/40 flex items-center justify-center p-1 text-center">
+                                    <span class="text-white font-bold text-xs">รวม 35 แห่ง</span>
+                                </div>
+                            </div>
+
+                            <div class="sm:col-span-8 grid grid-cols-4 gap-2 text-center">
+                                <div class="bg-slate-50 p-2 rounded-lg border border-slate-200">
+                                    <div class="text-[11px] text-slate-600 font-medium">ปริมาณน้ำเก็บกัก</div>
+                                    <div class="text-base font-extrabold text-blue-900" id="smallDamVolStorage">6.82</div>
+                                    <div class="text-[10px] text-slate-500">ล้าน ลบ.ม.</div>
+                                    <div class="text-[10px] text-amber-600 font-bold mt-0.5" id="smallDamPctStorage">62.95 %</div>
+                                </div>
+                                <div class="bg-slate-50 p-2 rounded-lg border border-slate-200">
+                                    <div class="text-[11px] text-slate-600 font-medium">ปริมาณน้ำใช้การ</div>
+                                    <div class="text-base font-extrabold text-sky-800" id="smallDamVolUsable">6.82</div>
+                                    <div class="text-[10px] text-slate-500">ล้าน ลบ.ม.</div>
+                                    <div class="text-[10px] text-amber-600 font-bold mt-0.5" id="smallDamPctUsable">62.95 %</div>
+                                </div>
+                                <div class="bg-slate-50 p-2 rounded-lg border border-slate-200 flex flex-col justify-center items-center">
+                                    <div class="text-[11px] text-slate-600 font-medium">ปริมาณน้ำไหลเข้า</div>
+                                    <div class="text-base font-extrabold text-slate-600" id="smallDamInflow">-</div>
+                                    <div class="text-[10px] text-slate-400">ล้าน ลบ.ม.</div>
+                                </div>
+                                <div class="bg-slate-50 p-2 rounded-lg border border-slate-200 flex flex-col justify-center items-center">
+                                    <div class="text-[11px] text-slate-600 font-medium">ปริมาณน้ำระบาย</div>
+                                    <div class="text-base font-extrabold text-slate-600" id="smallDamOutflow">-</div>
+                                    <div class="text-[10px] text-slate-400">ล้าน ลบ.ม.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- CHART SECTION (แบบแท็บสลับดูทีละกราฟ) -->
+                    <div class="bg-white rounded-xl shadow-md border border-slate-200 overflow-hidden">
+                        <div class="bg-blue-900 text-white px-4 py-3 font-bold text-sm sm:text-base flex flex-col gap-3">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center space-x-2">
+                                    <i class="fa-solid fa-chart-column text-amber-400"></i>
+                                    <span>กราฟวิเคราะห์ข้อมูลและเปรียบเทียบปริมาณน้ำในอ่างเก็บน้ำ</span>
+                                </div>
+                                <span class="text-xs bg-blue-800 text-blue-100 px-2.5 py-0.5 rounded-full">เลือกดูทีละกราฟ</span>
+                            </div>
+
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-blue-950/90 p-1.5 rounded-xl border border-blue-800 text-xs">
+                                <button type="button" onclick="switchChartTab(1)" id="tabChartBtn1" class="py-2 px-2.5 rounded-lg bg-amber-400 text-blue-950 font-bold shadow transition flex items-center justify-center gap-1.5">
+                                    <span>1. ปริมาณน้ำ</span>
+                                </button>
+                                <button type="button" onclick="switchChartTab(2)" id="tabChartBtn2" class="py-2 px-2.5 rounded-lg text-blue-200 hover:text-white hover:bg-blue-900/60 font-medium transition flex items-center justify-center gap-1.5">
+                                    <span>2. ร้อยละ (%)</span>
+                                </button>
+                                <button type="button" onclick="switchChartTab(3)" id="tabChartBtn3" class="py-2 px-2.5 rounded-lg text-blue-200 hover:text-white hover:bg-blue-900/60 font-medium transition flex items-center justify-center gap-1.5">
+                                    <span>3. ไหลเข้า - ระบาย</span>
+                                </button>
+                                <button type="button" onclick="switchChartTab(4)" id="tabChartBtn4" class="py-2 px-2.5 rounded-lg text-blue-200 hover:text-white hover:bg-blue-900/60 font-medium transition flex items-center justify-center gap-1.5">
+                                    <span>4. สัดส่วนภาพรวม</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="p-4">
+                            <div id="chartPanel1" class="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200">
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                    <h4 class="font-bold text-blue-950 text-xs sm:text-sm flex items-center gap-1.5">
+                                        <span class="w-5 h-5 rounded-full bg-blue-900 text-amber-300 flex items-center justify-center text-[11px] font-bold">1</span>
+                                        <span>ปริมาณน้ำเก็บกักและน้ำใช้การ (ล้าน ลบ.ม.)</span>
+                                    </h4>
+                                    <div class="flex items-center bg-blue-950 p-0.5 rounded-lg text-[11px]">
+                                        <button type="button" id="btnScaleLog" onclick="setChartScale('logarithmic')" class="px-2.5 py-1 rounded-md bg-amber-400 text-blue-950 font-bold transition">สเกลเทียบชัด (Log)</button>
+                                        <button type="button" id="btnScaleLinear" onclick="setChartScale('linear')" class="px-2.5 py-1 rounded-md text-blue-200 hover:text-white font-medium transition">สเกลจริง (Linear)</button>
+                                        <button type="button" id="btnScaleMedium" onclick="setChartScale('mediumOnly')" class="px-2.5 py-1 rounded-md text-blue-200 hover:text-white font-medium transition">เฉพาะ 3 อ่างกลาง</button>
+                                    </div>
+                                </div>
+                                <div class="relative h-72 w-full">
+                                    <canvas id="reservoirComparisonChart"></canvas>
+                                </div>
+                                <p class="text-[11px] text-slate-500 mt-2 text-right">* เปรียบเทียบความจุเก็บกัก, ปริมาณน้ำปัจจุบัน และปริมาณน้ำใช้การ</p>
+                            </div>
+
+                            <div id="chartPanel2" class="hidden bg-slate-50/70 p-3.5 rounded-xl border border-slate-200">
+                                <h4 class="font-bold text-blue-950 text-xs sm:text-sm flex items-center gap-1.5 mb-3">
+                                    <span class="w-5 h-5 rounded-full bg-blue-900 text-amber-300 flex items-center justify-center text-[11px] font-bold">2</span>
+                                    <span>ร้อยละ (%) ปริมาณน้ำเก็บกักและน้ำใช้การ</span>
+                                </h4>
+                                <div class="relative h-72 w-full">
+                                    <canvas id="percentageChart"></canvas>
+                                </div>
+                                <p class="text-[11px] text-slate-500 mt-2 text-right">* เทียบสัดส่วนความจุ 100% ของทุกขนาดอ่าง</p>
+                            </div>
+
+                            <div id="chartPanel3" class="hidden bg-slate-50/70 p-3.5 rounded-xl border border-slate-200">
+                                <h4 class="font-bold text-blue-950 text-xs sm:text-sm flex items-center gap-1.5 mb-3">
+                                    <span class="w-5 h-5 rounded-full bg-emerald-700 text-white flex items-center justify-center text-[11px] font-bold">3</span>
+                                    <span>สมดุลน้ำไหลเข้า - น้ำระบาย (ล้าน ลบ.ม.)</span>
+                                </h4>
+                                <div class="relative h-72 w-full">
+                                    <canvas id="inflowOutflowChart"></canvas>
+                                </div>
+                                <p class="text-[11px] text-slate-500 mt-2 text-right">* ปริมาณน้ำไหลเข้าอ่างเทียบกับปริมาณการระบายน้ำ</p>
+                            </div>
+
+                            <div id="chartPanel4" class="hidden bg-slate-50/70 p-3.5 rounded-xl border border-slate-200">
+                                <h4 class="font-bold text-blue-950 text-xs sm:text-sm flex items-center gap-1.5 mb-3">
+                                    <span class="w-5 h-5 rounded-full bg-amber-500 text-blue-950 flex items-center justify-center text-[11px] font-bold">4</span>
+                                    <span>สัดส่วนปริมาณน้ำเก็บกักปัจจุบัน แยกตามขนาดอ่างเก็บน้ำ (ล้าน ลบ.ม.)</span>
+                                </h4>
+                                <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center min-h-[280px]">
+                                    <div class="sm:col-span-6 relative h-64 w-full">
+                                        <canvas id="storageShareChart"></canvas>
+                                    </div>
+                                    <div class="sm:col-span-6 space-y-2.5 text-xs" id="storageShareSummary"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SECTION 4: ปริมาณน้ำไหลผ่าน ปตร. และฝาย -->
+                    <div class="bg-white rounded-xl shadow-md border border-slate-200 overflow-hidden flex-1 flex flex-col">
+                        <div class="bg-blue-900 text-white px-4 py-2 font-bold text-sm sm:text-base flex items-center justify-between">
+                            <div class="flex items-center space-x-2">
+                                <span class="w-6 h-6 rounded-full bg-amber-400 text-blue-950 flex items-center justify-center font-black text-xs">4</span>
+                                <span>ปริมาณน้ำไหลผ่าน ปตร. และฝาย</span>
+                            </div>
+                        </div>
+                        <div class="p-3 overflow-x-auto">
+                            <table class="w-full text-xs sm:text-sm text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-blue-50 text-blue-950 border-b-2 border-blue-200 font-bold">
+                                        <th class="p-2.5 text-center w-12">#</th>
+                                        <th class="p-2.5">รายการ (ฝาย / ปตร.)</th>
+                                        <th class="p-2.5 text-center">ระดับน้ำเหนืออ่าง/หน้าฝาย (ม.รทก.)</th>
+                                        <th class="p-2.5 text-center">ปริมาณน้ำไหลผ่าน (ลบ.ม./วินาที)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="weirTableBody" class="divide-y divide-slate-100 font-medium"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RIGHT COLUMN (5 COLS) -->
+                <div class="lg:col-span-5 flex flex-col space-y-5">
+                    <!-- SECTION 5: มาตรการรองรับฤดูฝน/ฤดูแล้ง -->
+                    <div class="bg-white rounded-xl shadow-md border border-slate-200 overflow-hidden flex flex-col">
+                        <div class="bg-blue-900 text-white px-4 py-2.5 font-bold text-base sm:text-lg flex items-center justify-between">
+                            <div class="flex items-center space-x-2">
+                                <span id="displayMeasuresTitle">10 มาตรการรองรับฤดูฝน</span>
+                            </div>
+                            <button type="button" onclick="openDataEditorModal('measures')" class="admin-only hidden no-print text-xs bg-blue-800 hover:bg-blue-700 text-amber-300 px-2.5 py-1 rounded border border-blue-600/60 transition flex items-center gap-1" title="แก้ไขหัวข้อและรายการมาตรการ">
+                                <i class="fa-solid fa-pen"></i><span>แก้ไข</span>
+                            </button>
+                        </div>
+                        <div class="p-3 space-y-2" id="measuresContainer"></div>
+                    </div>
+
+                    <!-- SECTION 6: การบริหารจัดการน้ำ -->
+                    <div class="bg-emerald-950 text-white rounded-xl shadow-md border border-emerald-800 overflow-hidden flex flex-col">
+                        <div class="bg-emerald-900 px-4 py-2.5 font-bold text-base sm:text-lg flex items-center space-x-2 border-b border-emerald-700">
+                            <i class="fa-solid fa-sliders text-amber-300"></i>
+                            <span>การบริหารจัดการน้ำ</span>
+                        </div>
+                        <div class="p-4 space-y-3 text-xs sm:text-sm bg-gradient-to-b from-emerald-950 to-slate-900">
+                            <p class="text-xs text-emerald-200 leading-relaxed italic bg-emerald-900/50 p-2.5 rounded-lg border border-emerald-700/50">
+                                วางแผนการบริหารจัดการน้ำอย่างยั่งยืน โดยจัดสรรน้ำให้สอดคล้องกับปริมาณน้ำต้นทุนในอ่างเก็บน้ำ เพื่อสนับสนุนการใช้น้ำทุกกิจกรรมในพื้นที่ต่างๆ อย่างเหมาะสม
+                            </p>
+                            <div class="space-y-2.5" id="managementContainer"></div>
+                        </div>
+                    </div>
+
+                    <!-- SECTION 7: การเตรียมความพร้อมเครื่องจักร -->
+                    <div class="bg-gradient-to-br from-emerald-900 to-teal-950 text-white rounded-xl shadow-md border border-emerald-700 overflow-hidden flex flex-col flex-1">
+                        <div class="bg-emerald-800 px-4 py-2.5 font-bold text-base sm:text-lg flex items-center justify-between border-b border-emerald-600 gap-2">
+                            <div class="flex items-center space-x-2">
+                                <i class="fa-solid fa-truck-monster text-amber-300"></i>
+                                <span>การเตรียมความพร้อมเครื่องจักร - เครื่องมือ</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span id="totalMachineryCount" class="text-xs bg-emerald-950/70 text-amber-300 px-2.5 py-0.5 rounded-full border border-emerald-500/40 font-semibold">รวม 19 รายการ</span>
+                                <button type="button" onclick="openDataEditorModal('machinery')" class="admin-only hidden no-print text-xs bg-emerald-900 hover:bg-emerald-700 text-amber-300 px-2.5 py-1 rounded border border-emerald-500/40 transition flex items-center gap-1" title="แก้ไขรายการและจำนวนเครื่องจักร">
+                                    <i class="fa-solid fa-pen"></i><span>แก้ไข</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="p-4 grid grid-cols-2 gap-3.5 flex-1 content-stretch" id="machineryGrid"></div>
+
+                        <div class="bg-emerald-950/80 px-4 py-2.5 border-t border-emerald-700/60 flex items-center justify-between text-xs text-emerald-200">
+                            <span class="flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                                สถานะ: พร้อมปฏิบัติการช่วยเหลือพื้นที่เสี่ยงภัยทันที
+                            </span>
+                            <span class="text-amber-300 font-bold">100%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MAP SECTION -->
+            <div class="bg-white rounded-xl shadow-md border border-slate-200 overflow-hidden">
+                <div class="bg-blue-900 text-white px-4 py-2.5 font-bold text-base sm:text-lg flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa-solid fa-map-location-dot text-amber-400"></i>
+                        <span>แผนที่ตำแหน่งแหล่งน้ำและจุดสำคัญชลประทานจังหวัดอุตรดิตถ์</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 bg-blue-950/80 p-1 rounded-lg border border-blue-700/60 text-xs">
+                        <span class="text-blue-200 px-1 font-medium hidden sm:inline">เปลี่ยนมุมมองแผนที่:</span>
+                        <button type="button" onclick="setMapLayer('osm')" id="btnLayerOsm" class="px-2.5 py-1 rounded-md bg-amber-400 text-blue-950 font-bold transition">Google Maps (ถนน)</button>
+                        <button type="button" onclick="setMapLayer('satellite')" id="btnLayerSat" class="px-2.5 py-1 rounded-md text-blue-200 hover:text-white font-medium transition">Google ดาวเทียม</button>
+                        <button type="button" onclick="setMapLayer('topo')" id="btnLayerTopo" class="px-2.5 py-1 rounded-md text-blue-200 hover:text-white font-medium transition">Google ภูมิประเทศ</button>
+                    </div>
+                </div>
+                <div class="p-3 space-y-2.5">
+                    <div class="flex flex-wrap items-center gap-1.5" id="mapLocationPills"></div>
+                    <div id="uttaraditMap" class="rounded-lg shadow border border-slate-300"></div>
+                </div>
+            </div>
+        </main>
+
+        <!-- FOOTER BAR -->
+        <footer class="bg-blue-950 text-white px-6 py-3 border-t-2 border-amber-400 flex flex-col sm:flex-row items-center justify-between text-xs sm:text-sm gap-2">
+            <div class="flex items-center space-x-2">
+                <i class="fa-solid fa-circle-info text-amber-400"></i>
+                <span class="text-slate-300"><strong class="text-white">หมายเหตุ :</strong> ระดับน้ำ หมายถึง ระดับน้ำปัจจุบันในอ่างเก็บน้ำ (ม.รทก.)</span>
+            </div>
+            <div class="text-amber-300 font-bold tracking-wider italic text-center sm:text-right">
+                “น้ำมั่นคง ชลประทานยั่งยืน เพื่อพัฒนาประเทศ”
+            </div>
+        </footer>
+    </div>
+
+    <!-- MODAL FOR ADMIN LOGIN (SHA-256) -->
+    <div id="adminLoginModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden no-print">
+        <div class="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden border border-slate-300">
+            <div class="bg-gradient-to-r from-blue-950 to-indigo-900 text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center space-x-2.5">
+                    <div class="w-9 h-9 rounded-lg bg-amber-400/20 border border-amber-400/50 flex items-center justify-center text-amber-300">
+                        <i class="fa-solid fa-shield-halved text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base">เข้าสู่ระบบผู้ดูแลระบบ (Admin)</h3>
+                        <p class="text-[11px] text-blue-200">ตรวจสอบรหัสผ่านด้วยอัลกอริทึม SHA-256</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeAdminLoginModal()" class="text-slate-300 hover:text-white text-2xl font-bold leading-none">&times;</button>
+            </div>
+
+            <form id="adminLoginForm" onsubmit="handleAdminLogin(event)" class="p-6 space-y-4 text-sm">
+                <div>
+                    <label for="adminPasswordInput" class="block text-xs font-bold text-slate-700 mb-1.5">รหัสผ่านแอดมิน</label>
+                    <div class="relative">
+                        <input type="password" id="adminPasswordInput" required autocomplete="current-password" placeholder="กรอกรหัสผ่านแอดมิน..." class="w-full p-2.5 pr-10 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:border-blue-600 font-medium">
+                        <button type="button" onclick="toggleAdminPasswordVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700" title="แสดง/ซ่อนรหัสผ่าน">
+                            <i id="togglePwdIcon" class="fa-solid fa-eye"></i>
+                        </button>
+                    </div>
+                    <p id="adminLoginError" class="text-xs text-rose-600 font-semibold mt-1.5 hidden">
+                        <i class="fa-solid fa-circle-exclamation mr-1"></i>รหัสผ่านแอดมินไม่ถูกต้อง
+                    </p>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] text-slate-600 space-y-1">
+                    <div><strong class="text-slate-800">สิทธิ์ผู้ชมทั่วไป:</strong> ดูข้อมูล กราฟ แผนที่ และพิมพ์รายงานได้</div>
+                    <div><strong class="text-blue-900">สิทธิ์แอดมิน:</strong> นำเข้า Excel แก้ไขข้อมูลสด แก้ไขมาตรการ/เครื่องจักร และรีเซ็ตข้อมูลได้</div>
+                </div>
+
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeAdminLoginModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl font-medium transition">ยกเลิก</button>
+                    <button type="submit" class="px-5 py-2 bg-blue-800 hover:bg-blue-700 text-white rounded-xl font-bold shadow transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-key"></i>
+                        <span>ยืนยันตัวตน</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL FOR EDITING DASHBOARD DATA LIVE -->
+    <div id="dataEditorModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden no-print">
+        <div class="bg-white rounded-2xl w-full max-w-5xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border border-slate-300">
+            <div class="bg-blue-900 text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-pen-to-square text-amber-400 text-xl"></i>
+                    <h3 class="font-bold text-lg">ตัวจัดการและแก้ไขข้อมูลสด (Live Data Editor - Admin Only)</h3>
+                </div>
+                <button type="button" onclick="closeDataEditorModal()" class="text-slate-300 hover:text-white text-2xl font-bold">&times;</button>
+            </div>
+
+            <div id="modalScrollBody" class="p-6 overflow-y-auto space-y-6 flex-1 text-sm custom-scrollbar">
+                <!-- ข้อมูลทั่วไป -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <h4 class="font-bold text-blue-900 mb-3 border-b pb-1">ข้อมูลทั่วไป / วันที่รายงาน</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">วันที่อัปเดตข้อมูล (ปล่อยว่างเพื่อใช้วันที่ปัจจุบันอัตโนมัติ)</label>
+                            <input type="text" id="editReportDate" class="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 font-medium" placeholder="เช่น ข้อมูล ณ วันที่ 19 พฤศจิกายน 2569">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 1. เขื่อนสิริกิติ์ -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <h4 class="font-bold text-blue-900 mb-3 border-b pb-1">1. เขื่อนสิริกิติ์ (ขนาดใหญ่)</h4>
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                        <div>
+                            <label class="block text-xs text-slate-600">ความจุเก็บกัก</label>
+                            <input type="number" step="0.01" id="inputSirikitCap" class="w-full p-2 border rounded font-semibold text-slate-800">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-600">ระดับเก็บกัก</label>
+                            <input type="text" id="inputSirikitMaxLvl" class="w-full p-2 border rounded font-semibold text-slate-800">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-600">ระดับน้ำในอ่าง</label>
+                            <input type="text" id="inputSirikitCurLvl" class="w-full p-2 border rounded font-semibold text-slate-800">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-blue-700 font-bold">ปริมาณน้ำเก็บกัก</label>
+                            <input type="number" step="0.01" id="inputSirikitVolStore" class="w-full p-2 border rounded font-semibold text-blue-900">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-blue-700 font-bold">% เก็บกัก</label>
+                            <input type="number" step="0.01" min="0" max="100" id="inputSirikitPctStore" class="w-full p-2 border rounded font-semibold text-blue-900">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-sky-700 font-bold">ปริมาณน้ำใช้การ</label>
+                            <input type="number" step="0.01" id="inputSirikitVolUse" class="w-full p-2 border rounded font-semibold text-sky-900">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-sky-700 font-bold">% ใช้การ</label>
+                            <input type="number" step="0.01" min="0" max="100" id="inputSirikitPctUse" class="w-full p-2 border rounded font-semibold text-sky-900">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-emerald-700 font-bold">น้ำไหลเข้า</label>
+                            <input type="number" step="0.01" id="inputSirikitInflow" class="w-full p-2 border rounded font-semibold text-emerald-900">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-rose-700 font-bold">น้ำระบาย</label>
+                            <input type="number" step="0.01" id="inputSirikitOutflow" class="w-full p-2 border rounded font-semibold text-rose-900">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. อ่างเก็บน้ำขนาดกลาง -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <h4 class="font-bold text-blue-900 mb-3 border-b pb-1">2. อ่างเก็บน้ำขนาดกลาง (3 แห่ง)</h4>
+                    <div id="mediumDamsEditContainer" class="space-y-4"></div>
+                </div>
+
+                <!-- 3. อ่างเก็บน้ำขนาดเล็ก 35 แห่ง -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <h4 class="font-bold text-blue-900 mb-3 border-b pb-1">3. อ่างเก็บน้ำขนาดเล็ก 35 แห่ง</h4>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div>
+                            <label class="block text-xs text-slate-600">ปริมาณน้ำเก็บกัก</label>
+                            <input type="number" step="0.01" id="inputSmallDamStore" class="w-full p-2 border rounded font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-600">% เก็บกัก</label>
+                            <input type="number" step="0.01" min="0" max="100" id="inputSmallDamPctStore" class="w-full p-2 border rounded font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-600">ปริมาณน้ำใช้การ</label>
+                            <input type="number" step="0.01" id="inputSmallDamUse" class="w-full p-2 border rounded font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-600">% ใช้การ</label>
+                            <input type="number" step="0.01" min="0" max="100" id="inputSmallDamPctUse" class="w-full p-2 border rounded font-semibold">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. ปริมาณน้ำไหลผ่าน ปตร. และฝาย -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div class="flex items-center justify-between mb-3 border-b pb-1">
+                        <h4 class="font-bold text-blue-900">4. ปริมาณน้ำไหลผ่าน ปตร. และฝาย</h4>
+                        <button type="button" onclick="addWeirEditRow()" class="text-xs bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded font-medium">
+                            <i class="fa-solid fa-plus mr-1"></i>เพิ่มรายการ
+                        </button>
+                    </div>
+                    <div id="weirsEditContainer" class="space-y-2"></div>
+                </div>
+
+                <!-- 5. หัวข้อและรายการมาตรการ -->
+                <div id="sectionEditMeasures" class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div class="flex items-center justify-between mb-3 border-b pb-1">
+                        <h4 class="font-bold text-blue-900">5. หัวข้อและรายการมาตรการ (รองรับฤดูฝน / ฤดูแล้ง)</h4>
+                        <button type="button" onclick="addMeasureEditRow()" class="text-xs bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded font-medium">
+                            <i class="fa-solid fa-plus mr-1"></i>เพิ่มข้อมาตรการ
+                        </button>
+                    </div>
+                    <div class="mb-3">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อหัวข้อมาตรการ</label>
+                        <input type="text" id="editMeasuresTitle" class="w-full p-2 border border-slate-300 rounded font-semibold text-blue-950" placeholder="เช่น 8 มาตรการรองรับฤดูแล้ง หรือ 10 มาตรการรองรับฤดูฝน">
+                    </div>
+                    <div id="measuresEditInputs" class="space-y-2"></div>
+                </div>
+
+                <!-- 6. การเตรียมความพร้อมเครื่องจักร - เครื่องมือ -->
+                <div id="sectionEditMachinery" class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div class="flex items-center justify-between mb-3 border-b pb-1">
+                        <h4 class="font-bold text-blue-900">6. การเตรียมความพร้อมเครื่องจักร - เครื่องมือ</h4>
+                        <button type="button" onclick="addMachineryEditRow()" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded font-medium">
+                            <i class="fa-solid fa-plus mr-1"></i>เพิ่มเครื่องจักร
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-12 gap-2 text-xs font-semibold text-slate-600 mb-1 px-1">
+                        <div class="col-span-6">ชื่อเครื่องจักร / เครื่องมือ</div>
+                        <div class="col-span-2">จำนวน</div>
+                        <div class="col-span-3">หน่วยนับ (เช่น เครื่อง, คัน)</div>
+                        <div class="col-span-1 text-center">ลบ</div>
+                    </div>
+                    <div id="machineryEditInputs" class="space-y-2"></div>
+                </div>
+            </div>
+
+            <div class="bg-slate-100 px-6 py-3 border-t border-slate-200 flex justify-end space-x-3">
+                <button type="button" onclick="closeDataEditorModal()" class="px-4 py-2 bg-slate-300 hover:bg-slate-400 text-slate-800 rounded-lg font-medium transition">ยกเลิก</button>
+                <button type="button" onclick="saveModalDataChanges()" class="px-5 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-lg font-medium shadow transition">บันทึกการเปลี่ยนแปลง</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC, ADMIN AUTH, CLOUD SYNC & MAP -->
+    <script>
+        // --- CLOUD SYNC (FIREBASE REALTIME DATABASE) ---
+        const FIREBASE_DB_URL = "https://uttaradit-water-default-rtdb.asia-southeast1.firebasedatabase.app/";
+
+        // --- ADMIN AUTHENTICATION (SHA-256 HASH) ---
+        const EFFECTIVE_ADMIN_HASH = "e5fe57febf74679508776ab5da1e235051ff7e1553ff56babb3c782e8b735535";
+        const ADMIN_SESSION_KEY = "uttaradit_admin_session_hash";
+        const FALLBACK_IMG = "https://placehold.co/600x400/004282/ffffff?text=UTTARADIT+WATER";
+
+        async function sha256Hex(text) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(text);
+            const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
+        }
+
+        function isAdminAuthenticated() {
+            return sessionStorage.getItem(ADMIN_SESSION_KEY) === EFFECTIVE_ADMIN_HASH;
+        }
+
+        function applyAdminPermissionsUI() {
+            const authed = isAdminAuthenticated();
+            document.querySelectorAll(".admin-only").forEach(el => {
+                if (authed) {
+                    el.classList.remove("hidden");
+                } else {
+                    el.classList.add("hidden");
+                }
+            });
+
+            const btnLogin = document.getElementById("btnAdminLogin");
+            const btnLogout = document.getElementById("btnAdminLogout");
+            const badge = document.getElementById("adminStatusBadge");
+
+            if (btnLogin && btnLogout) {
+                if (authed) {
+                    btnLogin.classList.add("hidden");
+                    btnLogout.classList.remove("hidden");
+                } else {
+                    btnLogin.classList.remove("hidden");
+                    btnLogout.classList.add("hidden");
+                }
+            }
+
+            if (badge) {
+                if (authed) {
+                    badge.className = "text-[11px] px-2 py-0.5 rounded-full font-semibold bg-emerald-900/90 text-emerald-300 border border-emerald-500/50";
+                    badge.innerHTML = '<i class="fa-solid fa-user-shield mr-1"></i>โหมดแอดมิน (แก้ไขข้อมูลได้)';
+                } else {
+                    badge.className = "text-[11px] px-2 py-0.5 rounded-full font-semibold bg-slate-700 text-slate-300 border border-slate-600";
+                    badge.innerHTML = '<i class="fa-solid fa-eye mr-1"></i>โหมดผู้ชม (อ่านอย่างเดียว)';
+                }
+            }
+
+            if (!authed) {
+                closeDataEditorModal();
+            }
+        }
+
+        function requireAdmin(actionCallback) {
+            if (isAdminAuthenticated()) {
+                actionCallback();
+                return true;
+            }
+            openAdminLoginModal();
+            showToast("เฉพาะแอดมินเท่านั้นที่สามารถเปลี่ยนข้อมูลได้ กรุณาเข้าสู่ระบบแอดมิน", "warn");
+            return false;
+        }
+
+        function openAdminLoginModal() {
+            const modal = document.getElementById("adminLoginModal");
+            const input = document.getElementById("adminPasswordInput");
+            const err = document.getElementById("adminLoginError");
+            if (err) err.classList.add("hidden");
+            if (input) {
+                input.type = "password";
+                input.value = "";
+            }
+            const icon = document.getElementById("togglePwdIcon");
+            if (icon) icon.className = "fa-solid fa-eye";
+            if (modal) {
+                modal.classList.remove("hidden");
+                setTimeout(() => input && input.focus(), 50);
+            }
+        }
+
+        function closeAdminLoginModal() {
+            const modal = document.getElementById("adminLoginModal");
+            if (modal) modal.classList.add("hidden");
+        }
+
+        function toggleAdminPasswordVisibility() {
+            const input = document.getElementById("adminPasswordInput");
+            const icon = document.getElementById("togglePwdIcon");
+            if (!input || !icon) return;
+            if (input.type === "password") {
+                input.type = "text";
+                icon.className = "fa-solid fa-eye-slash";
+            } else {
+                input.type = "password";
+                icon.className = "fa-solid fa-eye";
+            }
+        }
+
+        async function handleAdminLogin(event) {
+            event.preventDefault();
+            const input = document.getElementById("adminPasswordInput");
+            const err = document.getElementById("adminLoginError");
+            const pwd = input ? input.value.trim() : "";
+
+            if (!pwd) return;
+            const digest = await sha256Hex(pwd);
+
+            if (digest === EFFECTIVE_ADMIN_HASH) {
+                sessionStorage.setItem(ADMIN_SESSION_KEY, digest);
+                if (err) err.classList.add("hidden");
+                closeAdminLoginModal();
+                applyAdminPermissionsUI();
+                showToast("เข้าสู่ระบบแอดมินสำเร็จ สามารถแก้ไขข้อมูลได้แล้ว");
+            } else {
+                if (err) err.classList.remove("hidden");
+                if (input) {
+                    input.select();
+                    input.focus();
+                }
+            }
+        }
+
+        function logoutAdmin() {
+            sessionStorage.removeItem(ADMIN_SESSION_KEY);
+            applyAdminPermissionsUI();
+            showToast("ออกจากระบบแอดมินเรียบร้อยแล้ว");
+        }
+
+        function escapeHTML(str) {
+            if (typeof str !== 'string') return String(str ?? '');
+            return str.replace(/[&<>'"]/g,
+                tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
+            );
+        }
+
+        function safeUrl(url, fallback = FALLBACK_IMG) {
+            if (typeof url !== 'string') return fallback;
+            const trimmed = url.trim();
+            if (/^https:\/\//i.test(trimmed)) return trimmed;
+            if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-z0-9+/=]+$/i.test(trimmed)) return trimmed;
+            return fallback;
+        }
+
+        function safeIconClass(iconName, fallback = 'fa-check-circle') {
+            if (typeof iconName !== 'string') return fallback;
+            const cleaned = iconName.trim();
+            return /^fa-[a-z0-9-]+$/i.test(cleaned) ? cleaned : fallback;
+        }
+
+        function safeGradientClass(bgClass, fallback = "from-blue-600 to-indigo-700") {
+            if (typeof bgClass !== 'string') return fallback;
+            const cleaned = bgClass.trim();
+            return /^[a-z0-9\s-]+$/i.test(cleaned) ? cleaned : fallback;
+        }
+
+        function safeHexColor(colorStr, fallback = "#004282") {
+            if (typeof colorStr !== 'string') return fallback;
+            return /^#[0-9a-fA-F]{6}$/.test(colorStr.trim()) ? colorStr.trim() : fallback;
+        }
+
+        function getRealTimeThaiDate() {
+            const months = [
+                "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
+                "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"
+            ];
+            const now = new Date();
+            const day = now.getDate();
+            const month = months[now.getMonth()];
+            const year = now.getFullYear() + 543;
+            return `ข้อมูล ณ วันที่ ${day} ${month} ${year}`;
+        }
+
+        const defaultDashboardData = {
+            reportDate: getRealTimeThaiDate(),
+            measuresTitle: "10 มาตรการรองรับฤดูฝน",
+            sirikitDam: {
+                name: "เขื่อนสิริกิติ์",
+                capacity: 9510,
+                maxLevel: "+162.00",
+                currentLevel: "+153.94",
+                volStorage: 7536.46,
+                pctStorage: 79.25,
+                volUsable: 4686.46,
+                pctUsable: 70.37,
+                inflow: 6.27,
+                outflow: 24.02,
+                image: "https://images.unsplash.com/photo-1584467735871-8e85353a8413?auto=format&fit=crop&w=600&q=80"
+            },
+            mediumDams: [
+                {
+                    id: "huaiMaeChoei",
+                    name: "อ่าง ฯ ห้วยแม่เฉย",
+                    capacity: 4,
+                    maxLevel: "+165.20",
+                    currentLevel: "+161.78",
+                    volStorage: 3.03,
+                    pctStorage: 75.79,
+                    volUsable: 2.76,
+                    pctUsable: 74.03,
+                    inflow: 0.06,
+                    outflow: 0.00,
+                    image: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=300&q=80"
+                },
+                {
+                    id: "khlongTron",
+                    name: "อ่าง ฯ คลองตรอน",
+                    capacity: 59,
+                    maxLevel: "+194.50",
+                    currentLevel: "+193.61",
+                    volStorage: 56.08,
+                    pctStorage: 95.04,
+                    volUsable: 50.08,
+                    pctUsable: 94.48,
+                    inflow: 0.18,
+                    outflow: 0.00,
+                    image: "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=300&q=80"
+                },
+                {
+                    id: "huaiNamRi",
+                    name: "อ่าง ฯ ห้วยน้ำรี",
+                    capacity: 74,
+                    maxLevel: "+225.00",
+                    currentLevel: "+213.09",
+                    volStorage: 34.40,
+                    pctStorage: 46.68,
+                    volUsable: 33.50,
+                    pctUsable: 45.89,
+                    inflow: 0.21,
+                    outflow: 0.17,
+                    image: "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=300&q=80"
+                }
+            ],
+            smallDams: {
+                count: 35,
+                volStorage: 6.82,
+                pctStorage: 62.95,
+                volUsable: 6.82,
+                pctUsable: 62.95,
+                inflow: "-",
+                outflow: "-"
+            },
+            weirsAndGates: [
+                { id: 1, name: "ฝายน้ำปาด", level: "+247.10", flowRate: "+5.06" },
+                { id: 2, name: "ฝายคลองตรอน", level: "+105.55", flowRate: "+1.46" },
+                { id: 3, name: "ปตร. คลองโพธิ์", level: "-", flowRate: "-" },
+                { id: 4, name: "ปตร. กม. 26+800", level: "+48.99", flowRate: "+26.52" },
+                { id: 5, name: "ปตร. กม. 34+800", level: "+46.50", flowRate: "+34.37" }
+            ],
+            droughtMeasures: [
+                { num: 1, text: "คาดการณ์พื้นที่เสี่ยงน้ำท่วมและพื้นที่เสี่ยงฝนทิ้งช่วง", icon: "fa-cloud-rain" },
+                { num: 2, text: "ทบทวน ปรับปรุงเกณฑ์การบริหารจัดการน้ำในอ่างเก็บน้ำและแหล่งน้ำต่างๆ", icon: "fa-sliders" },
+                { num: 3, text: "เตรียมพร้อมเครื่องจักรเครื่องมือ กำจัดสิ่งกีดขวางทางน้ำ", icon: "fa-wrench" },
+                { num: 4, text: "ตรวจสอบความมั่นคงปลอดภัยอาคารชลศาสตร์และคันกั้นน้ำ", icon: "fa-shield-halved" },
+                { num: 5, text: "เตรียมแผนเผชิญเหตุ ตั้งศูนย์ส่วนหน้า และเตรียมพร้อมช่วยเหลือ", icon: "fa-truck-medical" },
+                { num: 6, text: "เร่งเก็บกักน้ำในฤดูฝนและสำรองน้ำไว้ใช้ในอนาคต", icon: "fa-droplet" },
+                { num: 7, text: "สร้างการรับรู้และประชาสัมพันธ์สถานการณ์น้ำให้ประชาชนทราบอย่างต่อเนื่อง", icon: "fa-bullhorn" },
+                { num: 8, text: "บูรณาการบริหารจัดการน้ำในพื้นที่เกษตรกรรมและพื้นที่ลุ่มต่ำ", icon: "fa-seedling" },
+                { num: 9, text: "ติดตามและประเมินผลการดำเนินงานเพื่อปรับปรุงมาตรการให้เหมาะสม", icon: "fa-chart-line" },
+                { num: 10, text: "รายงานและประสานงานศูนย์เฉพาะกิจเพื่อช่วยเหลือผู้ประสบภัย", icon: "fa-file-signature" }
+            ],
+            waterManagementPillars: [
+                { num: 1, title: "น้ำเพื่อการอุปโภคบริโภค", desc: "พัฒนาแหล่งน้ำประปาหรือน้ำสะอาดให้ครบทุกหมู่บ้าน ชุมชนเมือง และแหล่งท่องเที่ยว", icon: "fa-glass-water" },
+                { num: 2, title: "ความมั่นคงภาคการผลิต", desc: "จัดสรรน้ำเพื่อการเกษตรและอุตสาหกรรม ลดความเสี่ยงและความเสียหายจากภัยแล้งลงร้อยละ 50", icon: "fa-industry" },
+                { num: 3, title: "การจัดการน้ำท่วมและอุทกภัย", desc: "วางระบบป้องกันและผันน้ำเพื่อลดความเสี่ยงและความรุนแรงของน้ำท่วมลงไม่น้อยกว่าร้อยละ 60", icon: "fa-house-tsunami" },
+                { num: 4, title: "การจัดการคุณภาพน้ำ", desc: "ควบคุมและบำบัดน้ำเสียจากชุมชนและโรงงานอุตสาหกรรมไม่ให้ปล่อยลงสู่แหล่งน้ำธรรมชาติ", icon: "fa-hand-holding-droplet" },
+                { num: 5, title: "การอนุรักษ์ฟื้นฟูสภาพป่าต้นน้ำ", desc: "ฟื้นฟูพื้นที่ป่าต้นน้ำเสื่อมโทรมและป้องกันการพังทลายของดิน", icon: "fa-tree" }
+            ],
+            machinery: [
+                { name: "เครื่องสูบน้ำ", count: 8, unit: "เครื่อง", icon: "fa-charging-station", bg: "from-blue-600 to-indigo-700" },
+                { name: "รถติดเครื่องสูบน้ำ", count: 1, unit: "คัน", icon: "fa-truck-field", bg: "from-emerald-600 to-teal-700" },
+                { name: "รถบรรทุกน้ำ ขนาด 6,000 ลิตร", count: 3, unit: "คัน", icon: "fa-truck-droplet", bg: "from-sky-600 to-blue-700" },
+                { name: "รถตักหน้าขุดหลัง", count: 3, unit: "คัน", icon: "fa-trowel-bricks", bg: "from-amber-600 to-orange-700" },
+                { name: "รถบรรทุก", count: 3, unit: "คัน", icon: "fa-truck-moving", bg: "from-slate-700 to-slate-800" },
+                { name: "รถแทรกเตอร์", count: 1, unit: "คัน", icon: "fa-tractor", bg: "from-emerald-700 to-green-800" }
+            ]
+        };
+
+        let dashboardData = JSON.parse(JSON.stringify(defaultDashboardData));
+        let isManualDate = false;
+
+        function mergeCloudPayload(cloudData) {
+            if (!cloudData || typeof cloudData !== 'object') return;
+            dashboardData = {
+                ...defaultDashboardData,
+                reportDate: typeof cloudData.reportDate === 'string' && cloudData.reportDate.trim() ? cloudData.reportDate.trim() : defaultDashboardData.reportDate,
+                measuresTitle: typeof cloudData.measuresTitle === 'string' && cloudData.measuresTitle.trim() ? cloudData.measuresTitle.trim() : defaultDashboardData.measuresTitle,
+                sirikitDam: { ...defaultDashboardData.sirikitDam, ...(cloudData.sirikitDam && typeof cloudData.sirikitDam === 'object' ? cloudData.sirikitDam : {}) },
+                smallDams: { ...defaultDashboardData.smallDams, ...(cloudData.smallDams && typeof cloudData.smallDams === 'object' ? cloudData.smallDams : {}) },
+                mediumDams: Array.isArray(cloudData.mediumDams) && cloudData.mediumDams.length > 0 ? cloudData.mediumDams : defaultDashboardData.mediumDams,
+                weirsAndGates: Array.isArray(cloudData.weirsAndGates) ? cloudData.weirsAndGates : defaultDashboardData.weirsAndGates,
+                droughtMeasures: Array.isArray(cloudData.droughtMeasures) ? cloudData.droughtMeasures : defaultDashboardData.droughtMeasures,
+                waterManagementPillars: Array.isArray(cloudData.waterManagementPillars) ? cloudData.waterManagementPillars : defaultDashboardData.waterManagementPillars,
+                machinery: Array.isArray(cloudData.machinery) ? cloudData.machinery : defaultDashboardData.machinery
+            };
+            isManualDate = Boolean(cloudData.isManualDate);
+        }
+
+        async function loadSharedDashboardData() {
+            if (FIREBASE_DB_URL && !FIREBASE_DB_URL.includes("ชื่อโปรเจกต์ของคุณ")) {
+                try {
+                    const res = await fetch(`${FIREBASE_DB_URL}/uttaradit_water_data.json?t=${Date.now()}`, { cache: "no-store" });
+                    if (res.ok) {
+                        const cloudData = await res.json();
+                        if (cloudData) {
+                            mergeCloudPayload(cloudData);
+                        }
+                    }
+                } catch (err) {
+                    console.error("โหลดข้อมูลจาก Cloud ไม่สำเร็จ:", err);
+                }
+            }
+            renderDashboard();
+            initMap();
+        }
+
+        async function saveToCloud() {
+            if (!isAdminAuthenticated()) return false;
+            if (!FIREBASE_DB_URL || FIREBASE_DB_URL.includes("ชื่อโปรเจกต์ของคุณ")) {
+                showToast("กรุณาใส่ FIREBASE_DB_URL ก่อนบันทึกข้อมูลออนไลน์", "warn");
+                return false;
+            }
+            try {
+                const payload = { ...dashboardData, isManualDate };
+                const res = await fetch(`${FIREBASE_DB_URL}/uttaradit_water_data.json`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) throw new Error("Firebase PUT failed");
+                return true;
+            } catch (err) {
+                console.error("บันทึกข้อมูลขึ้น Cloud ไม่สำเร็จ:", err);
+                showToast("บันทึกข้อมูลขึ้นฐานข้อมูลออนไลน์ไม่สำเร็จ", "warn");
+                return false;
+            }
+        }
+
+        async function resetToDefaultData() {
+            requireAdmin(async () => {
+                if (confirm("คุณต้องการรีเซ็ตข้อมูลทั้งหมดกลับเป็นค่าเริ่มต้นใช่หรือไม่?")) {
+                    dashboardData = JSON.parse(JSON.stringify(defaultDashboardData));
+                    isManualDate = false;
+                    await saveToCloud();
+                    renderDashboard();
+                    initMap();
+                    showToast("รีเซ็ตข้อมูลกลับเป็นค่าเริ่มต้นเรียบร้อยแล้ว!");
+                }
+            });
+        }
+
+        let map;
+        let currentTileLayer = null;
+        let mapMarkersLayer = null;
+        let activeHighlightCircle = null;
+        let markerInstances = [];
+
+        function getMapLocations() {
+            return [
+                {
+                    id: 0,
+                    name: "เขื่อนสิริกิติ์ (ขนาดใหญ่) - ต.ผาเลือด อ.ท่าปลา",
+                    short: "เขื่อนสิริกิติ์",
+                    address: "ต.ผาเลือด อ.ท่าปลา จ.อุตรดิตถ์ 53190",
+                    lat: 17.768056,
+                    lng: 100.554936,
+                    color: "#004282",
+                    iconClass: "fa-droplet",
+                    image: "https://skdam.egat.co.th/images/images/500038093_1081694697340214_1010327373559312674_n.jpg",
+                    googleMapsUrl: "https://www.google.com/maps/search/?api=1&query=17.768056,100.554936"
+                },
+                {
+                    id: 1,
+                    name: "อ่างฯ ห้วยแม่เฉย (ขนาดกลาง) - ต.นายาง อ.พิชัย",
+                    short: "อ่างฯ ห้วยแม่เฉย",
+                    address: "ต.นายาง อ.พิชัย จ.อุตรดิตถ์ 53120",
+                    lat: 17.772298,
+                    lng: 100.165545,
+                    color: "#38bdf8",
+                    iconClass: "fa-droplet",
+                    image: "https://scontent.fphs4-1.fna.fbcdn.net/v/t39.30808-6/515245918_24345736385031408_6452824816231157147_n.jpg?stp=dst-jpg_tt6&cstp=mx800x600&ctp=s800x600&_nc_cat=101&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=BOSdU1WT880Q7kNvwH7wAuA&_nc_oc=AdrcmMMT7krTUyy4j3vxwyZdmwPUPEiZDTXQzxDna24ciY6R5t5G-nKp93HAmS4kFGSeu27pGtRur8KVdXtFYHkt&_nc_zt=23&_nc_ht=scontent.fphs4-1.fna&_nc_gid=qCr80C5vPxQZ7_qid2y7bA&_nc_ss=7b2a8&oh=00_AQSPMZN__gc_ylF74K51H83zxaJ474H40qoE0pZc-MszwA&oe=6AFA2CF4",
+                    googleMapsUrl: "https://www.google.com/maps/search/?api=1&query=17.772298,100.165545"
+                },
+                {
+                    id: 2,
+                    name: "อ่างฯ คลองตรอน (ขนาดกลาง) - ต.น้ำไคร้ อ.น้ำปาด",
+                    short: "อ่างฯ คลองตรอน",
+                    address: "ต.น้ำไคร้ อ.น้ำปาด จ.อุตรดิตถ์ 53110",
+                    lat: 17.593923,
+                    lng: 100.547227,
+                    color: "#38bdf8",
+                    iconClass: "fa-droplet",
+                    image: "https://scontent.fphs4-1.fna.fbcdn.net/v/t39.30808-6/518407597_1155245839970163_5025293060174320770_n.jpg?stp=dst-jpg_tt6&cstp=mx1134x1134&ctp=s1134x1134&_nc_cat=107&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=lYDWk8n8h8MQ7kNvwFbQmkf&_nc_oc=Adp53idhvncYOkygU4i-SGx9-J9CKilKb2BkPTyqY7T6VnmOd1HwMBOn2YXqwhOUKxsiic1OYc7d3xfvpD2GmJX_&_nc_zt=23&_nc_ht=scontent.fphs4-1.fna&_nc_gid=A5FOLLm9Spba4N2QnK9NuQ&_nc_ss=7b2a8&oh=00_AQS9PIummnkvU6xQSTtyHnqT0MqxcRCkgOHWRtW8U88ucw&oe=6AFA16B5",
+                    googleMapsUrl: "https://www.google.com/maps/search/?api=1&query=17.593923,100.547227"
+                },
+                {
+                    id: 3,
+                    name: "อ่างฯ ห้วยน้ำรี (ขนาดกลาง) - ต.จริม อ.ท่าปลา",
+                    short: "อ่างฯ ห้วยน้ำรี",
+                    address: "ต.จริม อ.ท่าปลา จ.อุตรดิตถ์ 53190",
+                    lat: 17.888626,
+                    lng: 100.352428,
+                    color: "#38bdf8",
+                    iconClass: "fa-droplet",
+                    image: "https://www.dailynews.co.th/wp-content/uploads/2024/10/111-111.jpg",
+                    googleMapsUrl: "https://www.google.com/maps/search/?api=1&query=17.888626,100.352428"
+                },
+                {
+                    id: 4,
+                    name: "โครงการชลประทานอุตรดิตถ์ - ต.งิ้วงาม อ.เมืองอุตรดิตถ์",
+                    short: "โครงการชลประทานอุตรดิตถ์",
+                    address: "ทางหลวงจังหวัดหมายเลข 1045 ต.งิ้วงาม อ.เมืองอุตรดิตถ์ จ.อุตรดิตถ์ 53000",
+                    lat: 17.670270,
+                    lng: 100.168014,
+                    color: "#dc2626",
+                    iconClass: "fa-building",
+                    image: "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9TKzOZYsmLR6OOQCAiQ0lKpxItcCqySWQH0Th3vDw_tQRMftSOilXuoyO1s2W3CHVpwF5MX_YrpDSMN5FNAByDUgZuZdpo2McWqPeqDckMTTSZUhG9An1_DqVAzwT1uUW1255F14w=s1360-w1360-h1020-rw",
+                    googleMapsUrl: "https://www.google.com/maps/search/?api=1&query=17.670270,100.168014"
+                }
+            ];
+        }
+
+        function createPinIcon(loc, isHighlighted) {
+            const baseColor = safeHexColor(loc.color, '#1d4ed8');
+            const iconClass = safeIconClass(loc.iconClass, 'fa-droplet');
+            const bgColor = isHighlighted ? '#f59e0b' : baseColor;
+            const ringColor = isHighlighted ? 'rgba(245, 158, 11, 0.45)' : 'rgba(29, 78, 216, 0.25)';
+            const scale = isHighlighted ? 'scale(1.28)' : 'scale(1)';
+            const pulseClass = isHighlighted ? 'animate-ping' : 'hidden';
+            return L.divIcon({
+                className: 'custom-map-pin',
+                html: `
+                    <div style="position:relative; width:34px; height:34px; display:flex; align-items:center; justify-content:center; transform:${scale}; transition:all 0.25s ease;">
+                        <span class="${pulseClass}" style="position:absolute; width:34px; height:34px; border-radius:9999px; background:${ringColor};"></span>
+                        <div style="position:relative; width:28px; height:28px; background:${bgColor}; border:2.5px solid #ffffff; border-radius:9999px; box-shadow:0 4px 10px rgba(0,0,0,0.4); display:flex; align-items:center; justify-content:center; color:#ffffff; font-size:12px;">
+                            <i class="fa-solid ${iconClass}"></i>
+                        </div>
+                    </div>
+                `,
+                iconSize: [34, 34],
+                iconAnchor: [17, 17],
+                popupAnchor: [0, -16]
+            });
+        }
+
+        function highlightMapLocation(index, flyTo = true) {
+            if (!map || !markerInstances[index]) return;
+            const mapLocations = getMapLocations();
+            markerInstances.forEach((m, idx) => {
+                m.setIcon(createPinIcon(mapLocations[idx], idx === index));
+            });
+
+            document.querySelectorAll('.map-loc-pill').forEach((btn, idx) => {
+                if (idx === index) {
+                    btn.className = 'map-loc-pill px-3 py-1.5 rounded-full text-xs font-bold bg-amber-400 text-blue-950 border border-amber-500 shadow-sm transition cursor-pointer flex items-center gap-1.5';
+                } else {
+                    btn.className = 'map-loc-pill px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-900 border border-slate-200 transition cursor-pointer flex items-center gap-1.5';
+                }
+            });
+
+            const loc = mapLocations[index];
+            if (activeHighlightCircle) map.removeLayer(activeHighlightCircle);
+            activeHighlightCircle = L.circle([loc.lat, loc.lng], {
+                radius: 2500, color: '#f59e0b', weight: 3, fillColor: '#fbbf24', fillOpacity: 0.25
+            }).addTo(map);
+
+            if (flyTo) map.flyTo([loc.lat, loc.lng], 12, { duration: 0.8 });
+            markerInstances[index].openPopup();
+        }
+
+        const mapLayers = {
+            osm: L.tileLayer('https://mt1.google.com/vt/lyrs=m&hl=th&x={x}&y={y}&z={z}', { maxZoom: 20 }),
+            satellite: L.tileLayer('https://mt1.google.com/vt/lyrs=y&hl=th&x={x}&y={y}&z={z}', { maxZoom: 20 }),
+            topo: L.tileLayer('https://mt1.google.com/vt/lyrs=p&hl=th&x={x}&y={y}&z={z}', { maxZoom: 20 })
+        };
+
+        function setMapLayer(layerKey) {
+            if (!map) return;
+            if (currentTileLayer) map.removeLayer(currentTileLayer);
+            currentTileLayer = mapLayers[layerKey] || mapLayers.osm;
+            currentTileLayer.addTo(map);
+            if (mapMarkersLayer) mapMarkersLayer.bringToFront();
+
+            const btnOsm = document.getElementById('btnLayerOsm');
+            const btnSat = document.getElementById('btnLayerSat');
+            const btnTopo = document.getElementById('btnLayerTopo');
+            const activeClass = 'px-2.5 py-1 rounded-md bg-amber-400 text-blue-950 font-bold transition';
+            const inactiveClass = 'px-2.5 py-1 rounded-md text-blue-200 hover:text-white font-medium transition';
+
+            if (btnOsm && btnSat && btnTopo) {
+                btnOsm.className = layerKey === 'osm' ? activeClass : inactiveClass;
+                btnSat.className = layerKey === 'satellite' ? activeClass : inactiveClass;
+                btnTopo.className = layerKey === 'topo' ? activeClass : inactiveClass;
+            }
+        }
+
+        function initMap() {
+            if (map) {
+                map.remove();
+                map = null;
+            }
+            map = L.map('uttaraditMap').setView([17.6205, 100.0991], 10);
+            currentTileLayer = mapLayers.osm;
+            currentTileLayer.addTo(map);
+            mapMarkersLayer = L.layerGroup().addTo(map);
+            markerInstances = [];
+
+            const mapLocations = getMapLocations();
+            const pillsContainer = document.getElementById('mapLocationPills');
+            if (pillsContainer) pillsContainer.innerHTML = '';
+
+            mapLocations.forEach((loc, idx) => {
+                const defaultMapsUrl = `https://www.google.com/maps/search/?api=1&query=${Number(loc.lat)},${Number(loc.lng)}`;
+                const mapsLink = safeUrl(loc.googleMapsUrl, defaultMapsUrl);
+                const imgUrl = safeUrl(loc.image, FALLBACK_IMG);
+                const iconCls = safeIconClass(loc.iconClass, 'fa-droplet');
+                const pinColor = safeHexColor(loc.color, '#004282');
+
+                const marker = L.marker([loc.lat, loc.lng], { icon: createPinIcon(loc, false) })
+                    .addTo(mapMarkersLayer)
+                    .bindPopup(`
+                        <div style="font-family:'Prompt',sans-serif; padding:4px 2px; min-width:225px;">
+                            <b style="color:#1e3a8a; font-size:13px; display:block; margin-bottom:4px;">${escapeHTML(loc.name)}</b>
+                            <div style="font-size:11px; color:#334155; line-height:1.4; margin-bottom:4px;">
+                                <b>ที่อยู่:</b> ${escapeHTML(loc.address || "-")}
+                            </div>
+                            <img src="${escapeHTML(imgUrl)}" alt="${escapeHTML(loc.short)}" onerror="this.src='https://placehold.co/300x200/004282/ffffff?text=LOCATION'">
+                            <span style="font-size:11px; color:#475569; display:block; margin-top:4px;">พิกัด GPS: ${escapeHTML(String(loc.lat))}, ${escapeHTML(String(loc.lng))}</span>
+                            <div style="display:flex; gap:10px; margin-top:6px; font-size:11px; font-weight:600;">
+                                <a href="${escapeHTML(imgUrl)}" target="_blank" rel="noopener noreferrer" style="color:#0284c7; text-decoration:underline;">เปิดลิงก์รูป</a>
+                                <a href="${escapeHTML(mapsLink)}" target="_blank" rel="noopener noreferrer" style="color:#15803d; text-decoration:underline;">เปิดใน Google Maps</a>
+                            </div>
+                        </div>
+                    `);
+                marker.on('click', () => highlightMapLocation(idx, false));
+                markerInstances.push(marker);
+
+                if (pillsContainer) {
+                    pillsContainer.innerHTML += `
+                        <button type="button" onclick="highlightMapLocation(${idx}, true)" class="map-loc-pill px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-900 border border-slate-200 transition cursor-pointer flex items-center gap-1.5">
+                            <i class="fa-solid ${iconCls}" style="color:${pinColor};"></i>
+                            <span>${escapeHTML(loc.short)}</span>
+                        </button>
+                    `;
+                }
+            });
+            setTimeout(() => map.invalidateSize(), 200);
+        }
+
+        // --- CHARTS MANAGEMENT (4 CHARTS) ---
+        let reservoirChart = null;
+        let percentageChart = null;
+        let inflowOutflowChart = null;
+        let storageShareChart = null;
+        let currentChartMode = 'logarithmic';
+
+        function setChartScale(mode) {
+            currentChartMode = mode;
+            const btnLog = document.getElementById('btnScaleLog');
+            const btnLin = document.getElementById('btnScaleLinear');
+            const btnMed = document.getElementById('btnScaleMedium');
+            const activeClass = 'px-2.5 py-1 rounded-md bg-amber-400 text-blue-950 font-bold transition';
+            const inactiveClass = 'px-2.5 py-1 rounded-md text-blue-200 hover:text-white font-medium transition';
+
+            if (btnLog && btnLin && btnMed) {
+                btnLog.className = mode === 'logarithmic' ? activeClass : inactiveClass;
+                btnLin.className = mode === 'linear' ? activeClass : inactiveClass;
+                btnMed.className = mode === 'mediumOnly' ? activeClass : inactiveClass;
+            }
+            renderReservoirChart();
+        }
+
+        function switchChartTab(tabIndex) {
+            const activeBtnClass = 'py-2 px-2.5 rounded-lg bg-amber-400 text-blue-950 font-bold shadow transition flex items-center justify-center gap-1.5';
+            const inactiveBtnClass = 'py-2 px-2.5 rounded-lg text-blue-200 hover:text-white hover:bg-blue-900/60 font-medium transition flex items-center justify-center gap-1.5';
+
+            for (let i = 1; i <= 4; i++) {
+                const panel = document.getElementById(`chartPanel${i}`);
+                const btn = document.getElementById(`tabChartBtn${i}`);
+
+                if (panel && btn) {
+                    if (i === tabIndex) {
+                        panel.classList.remove('hidden');
+                        btn.className = activeBtnClass;
+                    } else {
+                        panel.classList.add('hidden');
+                        btn.className = inactiveBtnClass;
+                    }
+                }
+            }
+
+            if (tabIndex === 1 && reservoirChart) reservoirChart.resize();
+            if (tabIndex === 2 && percentageChart) percentageChart.resize();
+            if (tabIndex === 3 && inflowOutflowChart) inflowOutflowChart.resize();
+            if (tabIndex === 4 && storageShareChart) storageShareChart.resize();
+        }
+
+        function renderReservoirChart() {
+            const s = dashboardData.sirikitDam;
+            const mDams = dashboardData.mediumDams;
+            const sd = dashboardData.smallDams;
+
+            const canvas1 = document.getElementById('reservoirComparisonChart');
+            if (canvas1) {
+                const ctx1 = canvas1.getContext('2d');
+                let labels = [];
+                let capacityData = [];
+                let currentVolData = [];
+                let usableVolData = [];
+
+                if (currentChartMode === 'mediumOnly') {
+                    labels = mDams.map(d => d.name);
+                    capacityData = mDams.map(d => Number(d.capacity) || 0);
+                    currentVolData = mDams.map(d => Number(d.volStorage) || 0);
+                    usableVolData = mDams.map(d => Number(d.volUsable) || 0);
+                } else {
+                    labels = [s.name, ...mDams.map(d => d.name)];
+                    capacityData = [Number(s.capacity) || 0, ...mDams.map(d => Number(d.capacity) || 0)];
+                    currentVolData = [Number(s.volStorage) || 0, ...mDams.map(d => Number(d.volStorage) || 0)];
+                    usableVolData = [Number(s.volUsable) || 0, ...mDams.map(d => Number(d.volUsable) || 0)];
+                }
+
+                if (reservoirChart) reservoirChart.destroy();
+                const scaleType = currentChartMode === 'logarithmic' ? 'logarithmic' : 'linear';
+
+                reservoirChart = new Chart(ctx1, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            { label: 'ความจุเก็บกัก', data: capacityData, backgroundColor: 'rgba(148, 163, 184, 0.85)', borderRadius: 6 },
+                            { label: 'ปริมาณน้ำปัจจุบัน', data: currentVolData, backgroundColor: 'rgba(30, 58, 138, 0.9)', borderRadius: 6 },
+                            { label: 'ปริมาณน้ำใช้การ', data: usableVolData, backgroundColor: 'rgba(14, 165, 233, 0.88)', borderRadius: 6 }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: { type: scaleType, beginAtZero: scaleType === 'linear' }
+                        }
+                    }
+                });
+            }
+
+            const canvas2 = document.getElementById('percentageChart');
+            if (canvas2) {
+                const ctx2 = canvas2.getContext('2d');
+                if (percentageChart) percentageChart.destroy();
+
+                percentageChart = new Chart(ctx2, {
+                    type: 'bar',
+                    data: {
+                        labels: [s.name, ...mDams.map(d => d.name), 'อ่างเล็ก 35 แห่ง'],
+                        datasets: [
+                            {
+                                label: '% น้ำเก็บกัก',
+                                data: [Number(s.pctStorage) || 0, ...mDams.map(d => Number(d.pctStorage) || 0), Number(sd.pctStorage) || 0],
+                                backgroundColor: 'rgba(30, 58, 138, 0.88)',
+                                borderRadius: 4
+                            },
+                            {
+                                label: '% น้ำใช้การ',
+                                data: [Number(s.pctUsable) || 0, ...mDams.map(d => Number(d.pctUsable) || 0), Number(sd.pctUsable) || 0],
+                                backgroundColor: 'rgba(245, 158, 11, 0.88)',
+                                borderRadius: 4
+                            }
+                        ]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: { min: 0, max: 100, ticks: { callback: v => v + '%' } }
+                        }
+                    }
+                });
+            }
+
+            const canvas3 = document.getElementById('inflowOutflowChart');
+            if (canvas3) {
+                const ctx3 = canvas3.getContext('2d');
+                if (inflowOutflowChart) inflowOutflowChart.destroy();
+
+                inflowOutflowChart = new Chart(ctx3, {
+                    type: 'bar',
+                    data: {
+                        labels: [s.name, ...mDams.map(d => d.name)],
+                        datasets: [
+                            {
+                                label: 'น้ำไหลเข้า (ล้าน ลบ.ม.)',
+                                data: [Number(s.inflow) || 0, ...mDams.map(d => Number(d.inflow) || 0)],
+                                backgroundColor: 'rgba(16, 185, 129, 0.88)',
+                                borderRadius: 4
+                            },
+                            {
+                                label: 'น้ำระบาย (ล้าน ลบ.ม.)',
+                                data: [Number(s.outflow) || 0, ...mDams.map(d => Number(d.outflow) || 0)],
+                                backgroundColor: 'rgba(225, 29, 72, 0.85)',
+                                borderRadius: 4
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: { beginAtZero: true }
+                        }
+                    }
+                });
+            }
+
+            const canvas4 = document.getElementById('storageShareChart');
+            if (canvas4) {
+                const ctx4 = canvas4.getContext('2d');
+                if (storageShareChart) storageShareChart.destroy();
+
+                const sirikitStore = Number(s.volStorage) || 0;
+                const mediumStore = mDams.reduce((sum, d) => sum + (Number(d.volStorage) || 0), 0);
+                const smallStore = Number(sd.volStorage) || 0;
+                const totalAll = sirikitStore + mediumStore + smallStore;
+
+                storageShareChart = new Chart(ctx4, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['เขื่อนสิริกิติ์ (ขนาดใหญ่)', 'อ่างเก็บน้ำขนาดกลาง (3 แห่ง)', 'อ่างเก็บน้ำขนาดเล็ก (35 แห่ง)'],
+                        datasets: [{
+                            data: [sirikitStore, mediumStore, smallStore],
+                            backgroundColor: ['#1e3a8a', '#0ea5e9', '#f59e0b'],
+                            borderWidth: 2,
+                            borderColor: '#ffffff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '62%',
+                        plugins: {
+                            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+                        }
+                    }
+                });
+
+                const summaryEl = document.getElementById('storageShareSummary');
+                if (summaryEl) {
+                    const pctS = totalAll > 0 ? ((sirikitStore / totalAll) * 100).toFixed(2) : '0.00';
+                    const pctM = totalAll > 0 ? ((mediumStore / totalAll) * 100).toFixed(2) : '0.00';
+                    const pctSm = totalAll > 0 ? ((smallStore / totalAll) * 100).toFixed(2) : '0.00';
+
+                    summaryEl.innerHTML = `
+                        <div class="p-2.5 bg-blue-900 text-white rounded-lg flex justify-between items-center shadow-sm">
+                            <span class="font-medium">ปริมาณน้ำเก็บกักรวมทุกขนาด:</span>
+                            <span class="font-extrabold text-amber-300 text-sm">${formatNum(totalAll)} ล้าน ลบ.ม.</span>
+                        </div>
+                        <div class="p-2 bg-white rounded-lg border border-slate-200 flex justify-between items-center">
+                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-900"></span>เขื่อนสิริกิติ์</span>
+                            <span class="font-bold text-slate-800">${formatNum(sirikitStore)} ลบ.ม. (${pctS}%)</span>
+                        </div>
+                        <div class="p-2 bg-white rounded-lg border border-slate-200 flex justify-between items-center">
+                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>อ่างขนาดกลาง 3 แห่ง</span>
+                            <span class="font-bold text-slate-800">${formatNum(mediumStore)} ลบ.ม. (${pctM}%)</span>
+                        </div>
+                        <div class="p-2 bg-white rounded-lg border border-slate-200 flex justify-between items-center">
+                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>อ่างขนาดเล็ก 35 แห่ง</span>
+                            <span class="font-bold text-slate-800">${formatNum(smallStore)} ลบ.ม. (${pctSm}%)</span>
+                        </div>
+                    `;
+                }
+            }
+        }
+
+        function renderDashboard() {
+            if (!isManualDate) dashboardData.reportDate = getRealTimeThaiDate();
+            document.getElementById('displayDate').textContent = escapeHTML(dashboardData.reportDate);
+            document.getElementById('displayMeasuresTitle').textContent = escapeHTML(dashboardData.measuresTitle);
+
+            const s = dashboardData.sirikitDam;
+            const sirikitImgEl = document.getElementById('sirikitImg');
+            if (sirikitImgEl && s.image) {
+                sirikitImgEl.src = safeUrl(s.image, sirikitImgEl.src);
+            }
+            document.getElementById('sirikitName').textContent = escapeHTML(s.name);
+            document.getElementById('sirikitCapacity').textContent = formatNum(s.capacity);
+            document.getElementById('sirikitMaxLevel').textContent = escapeHTML(s.maxLevel);
+            document.getElementById('sirikitCurrentLevel').textContent = escapeHTML(s.currentLevel);
+            document.getElementById('sirikitVolStorage').textContent = formatNum(s.volStorage);
+            document.getElementById('sirikitPctStorage').textContent = formatNum(s.pctStorage);
+            document.getElementById('sirikitVolUsable').textContent = formatNum(s.volUsable);
+            document.getElementById('sirikitPctUsable').textContent = formatNum(s.pctUsable);
+            document.getElementById('sirikitVolInflow').textContent = formatNum(s.inflow);
+            document.getElementById('sirikitVolOutflow').textContent = formatNum(s.outflow);
+
+            const medContainer = document.getElementById('mediumDamsContainer');
+            medContainer.innerHTML = '';
+            dashboardData.mediumDams.forEach((dam, index) => {
+                const damImg = safeUrl(dam.image, FALLBACK_IMG);
+                medContainer.innerHTML += `
+                    <div class="kpi-card p-3 flex flex-col justify-between border-t-4 border-blue-800">
+                        <div>
+                            <div class="flex justify-between items-start mb-2 border-b pb-1.5 border-slate-100">
+                                <h4 class="font-bold text-blue-950 text-xs sm:text-sm flex items-center">
+                                    <span class="w-5 h-5 rounded-full bg-blue-900 text-amber-300 flex items-center justify-center font-bold text-[11px] mr-1.5">${index + 2}</span>
+                                    ${escapeHTML(dam.name)}
+                                </h4>
+                            </div>
+                            <div class="flex items-center gap-2 mb-3">
+                                <div class="w-2/5 h-20 bg-slate-200 rounded-lg overflow-hidden flex-shrink-0 shadow-sm">
+                                    <img src="${escapeHTML(damImg)}" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/300x200/004282/ffffff?text=DAM'">
+                                </div>
+                                <div class="w-3/5 text-[11px] space-y-1 text-slate-600 font-medium">
+                                    <div class="flex justify-between border-b border-slate-100 pb-0.5">
+                                        <span>ความจุ:</span><span class="font-bold text-slate-800">${formatNum(dam.capacity)}</span>
+                                    </div>
+                                    <div class="flex justify-between border-b border-slate-100 pb-0.5">
+                                        <span>เก็บกัก:</span><span class="font-bold text-slate-800">${escapeHTML(dam.maxLevel)}</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span>ในอ่าง:</span><span class="font-bold text-blue-900">${escapeHTML(dam.currentLevel)}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-1.5 text-center text-xs mb-2">
+                                <div class="bg-blue-50/80 p-2 rounded-lg border border-blue-100">
+                                    <div class="text-[10px] text-slate-500 font-medium">น้ำเก็บกัก</div>
+                                    <div class="font-black text-blue-900 text-sm sm:text-base">${formatNum(dam.volStorage)}</div>
+                                    <div class="text-[10px] font-bold text-blue-800 mt-0.5 bg-blue-100/70 py-0.5 rounded">${formatNum(dam.pctStorage)} %</div>
+                                </div>
+                                <div class="bg-sky-50/80 p-2 rounded-lg border border-sky-100">
+                                    <div class="text-[10px] text-slate-500 font-medium">น้ำใช้การ</div>
+                                    <div class="font-black text-sky-900 text-sm sm:text-base">${formatNum(dam.volUsable)}</div>
+                                    <div class="text-[10px] font-bold text-sky-800 mt-0.5 bg-sky-100/70 py-0.5 rounded">${formatNum(dam.pctUsable)} %</div>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-1.5 text-center text-[11px] pt-1 border-t border-slate-100">
+                                <div class="bg-emerald-50/70 px-1.5 py-1 rounded border border-emerald-100 flex justify-between items-center">
+                                    <span class="text-emerald-700 font-medium">ไหลเข้า:</span>
+                                    <span class="font-bold text-emerald-900">${formatNum(dam.inflow)}</span>
+                                </div>
+                                <div class="bg-rose-50/70 px-1.5 py-1 rounded border border-rose-100 flex justify-between items-center">
+                                    <span class="text-rose-700 font-medium">ระบาย:</span>
+                                    <span class="font-bold text-rose-900">${formatNum(dam.outflow)}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            const sd = dashboardData.smallDams;
+            document.getElementById('smallDamVolStorage').textContent = formatNum(sd.volStorage);
+            document.getElementById('smallDamPctStorage').textContent = formatNum(sd.pctStorage) + ' %';
+            document.getElementById('smallDamVolUsable').textContent = formatNum(sd.volUsable);
+            document.getElementById('smallDamPctUsable').textContent = formatNum(sd.pctUsable) + ' %';
+            document.getElementById('smallDamInflow').textContent = formatNum(sd.inflow);
+            document.getElementById('smallDamOutflow').textContent = formatNum(sd.outflow);
+
+            const weirBody = document.getElementById('weirTableBody');
+            weirBody.innerHTML = '';
+            dashboardData.weirsAndGates.forEach((item, idx) => {
+                weirBody.innerHTML += `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="p-2 text-center font-bold text-blue-900">
+                            <span class="w-5 h-5 inline-flex items-center justify-center rounded-full bg-blue-100 text-blue-900 text-xs">${idx + 1}</span>
+                        </td>
+                        <td class="p-2 font-semibold text-slate-800">${escapeHTML(item.name)}</td>
+                        <td class="p-2 text-center text-slate-700">${escapeHTML(item.level)}</td>
+                        <td class="p-2 text-center font-bold ${item.flowRate !== '-' ? 'text-blue-700 bg-blue-50/50' : 'text-slate-400'}">${escapeHTML(item.flowRate)}</td>
+                    </tr>
+                `;
+            });
+
+            const measuresContainer = document.getElementById('measuresContainer');
+            measuresContainer.innerHTML = '';
+            dashboardData.droughtMeasures.forEach((m, idx) => {
+                const iconCls = safeIconClass(m.icon, 'fa-check-circle');
+                measuresContainer.innerHTML += `
+                    <div class="flex items-center space-x-2.5 p-1.5 rounded-lg hover:bg-slate-50 transition border border-slate-100">
+                        <div class="w-6 h-6 rounded-full bg-blue-900 text-amber-300 flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-sm">${idx + 1}</div>
+                        <div class="flex-1 text-slate-800 font-medium text-xs leading-tight">${escapeHTML(m.text)}</div>
+                        <i class="fa-solid ${iconCls} text-blue-600/70 text-xs flex-shrink-0"></i>
+                    </div>
+                `;
+            });
+
+            const mgmtContainer = document.getElementById('managementContainer');
+            mgmtContainer.innerHTML = '';
+            dashboardData.waterManagementPillars.forEach(p => {
+                mgmtContainer.innerHTML += `
+                    <div class="bg-slate-800/60 p-2.5 rounded-lg border border-emerald-800/80">
+                        <div class="flex items-center space-x-2 mb-1">
+                            <span class="w-5 h-5 rounded-full bg-amber-400 text-emerald-950 font-bold flex items-center justify-center text-xs">${escapeHTML(String(p.num))}</span>
+                            <h5 class="font-bold text-amber-300 text-xs sm:text-sm">${escapeHTML(p.title)}</h5>
+                        </div>
+                        <p class="text-[11px] text-slate-300 pl-7 leading-normal">${escapeHTML(p.desc)}</p>
+                    </div>
+                `;
+            });
+
+            const macContainer = document.getElementById('machineryGrid');
+            macContainer.innerHTML = '';
+            let totalMacCount = 0;
+            const bgPalette = [
+                "from-blue-600 to-indigo-700",
+                "from-emerald-600 to-teal-700",
+                "from-sky-600 to-blue-700",
+                "from-amber-600 to-orange-700",
+                "from-slate-700 to-slate-800",
+                "from-emerald-700 to-green-800"
+            ];
+            dashboardData.machinery.forEach((m, idx) => {
+                const countVal = Number(m.count) || 0;
+                totalMacCount += countVal;
+                const cardBg = safeGradientClass(m.bg, bgPalette[idx % bgPalette.length]);
+                const cardIcon = safeIconClass(m.icon, "fa-gears");
+                macContainer.innerHTML += `
+                    <div class="bg-gradient-to-r ${cardBg} p-3.5 rounded-xl shadow border border-white/15 flex flex-col justify-between relative overflow-hidden group h-full min-h-[96px]">
+                        <div class="flex justify-between items-start gap-2 z-10">
+                            <span class="text-xs sm:text-sm font-semibold text-white leading-snug">${escapeHTML(m.name)}</span>
+                            <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center flex-shrink-0">
+                                <i class="fa-solid ${cardIcon} text-amber-300 text-base"></i>
+                            </div>
+                        </div>
+                        <div class="mt-3 pt-2 border-t border-white/10 flex items-baseline justify-between z-10">
+                            <span class="text-[11px] text-emerald-100/80 font-medium">พร้อมใช้งาน</span>
+                            <div>
+                                <span class="text-xs text-amber-200">จำนวน</span>
+                                <span class="text-2xl font-black text-amber-300 ml-1.5">${countVal}</span>
+                                <span class="text-xs text-white/90 ml-1">${escapeHTML(m.unit)}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            document.getElementById('totalMachineryCount').textContent = `รวม ${totalMacCount.toLocaleString('en-US')} รายการ`;
+            renderReservoirChart();
+            applyAdminPermissionsUI();
+
+            if (map) {
+                initMap();
+            }
+        }
+
+        function formatNum(val) {
+            if (val === "-" || val === null || val === undefined || val === "") return "-";
+            const num = Number(val);
+            if (isNaN(num)) return escapeHTML(String(val));
+            return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        async function handleFileUpload(event) {
+            const file = event.target.files[0];
+            event.target.value = "";
+            if (!file) return;
+
+            if (!isAdminAuthenticated()) {
+                openAdminLoginModal();
+                showToast("เฉพาะแอดมินเท่านั้นที่สามารถนำเข้าข้อมูล Excel ได้", "warn");
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+
+                    const targetSheetName = workbook.SheetNames.find(name => name.trim() === "นักศึกษา") || workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[targetSheetName];
+                    const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+
+                    if (jsonData.length > 0) {
+                        parseExcelDataToState(jsonData);
+                        const saved = await saveToCloud();
+                        renderDashboard();
+                        if (saved) {
+                            showToast(`นำเข้าและอัปเดตข้อมูลจากชีท "${targetSheetName}" สำเร็จแล้ว!`);
+                        }
+                    }
+                } catch (err) {
+                    console.error(err);
+                    alert("ไม่สามารถอ่านไฟล์ Excel นี้ได้ กรุณาตรวจสอบไฟล์อีกครั้ง");
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function parseNumOrDash(val) {
+            if (val === null || val === undefined || String(val).trim() === "" || String(val).trim() === "-") {
+                return "-";
+            }
+            const parsed = parseFloat(val);
+            return isNaN(parsed) ? String(val).trim() : Math.max(0, parsed);
+        }
+
+        function applyRowToDamObject(damObj, row) {
+            if (row[1] !== "" && row[1] !== "-" && !isNaN(parseFloat(row[1]))) {
+                damObj.capacity = Math.max(0, parseFloat(row[1]));
+            }
+            if (row[2] !== "" && !isNaN(parseFloat(row[2]))) {
+                damObj.volStorage = Math.max(0, parseFloat(row[2]));
+            }
+            if (row[3] !== "" && !isNaN(parseFloat(row[3]))) {
+                damObj.pctStorage = Math.min(100, Math.max(0, parseFloat(row[3])));
+            }
+            if (row[4] !== "" && !isNaN(parseFloat(row[4]))) {
+                damObj.volUsable = Math.max(0, parseFloat(row[4]));
+            }
+            if (row[5] !== "" && !isNaN(parseFloat(row[5]))) {
+                damObj.pctUsable = Math.min(100, Math.max(0, parseFloat(row[5])));
+            }
+            if (row[6] !== undefined) {
+                damObj.inflow = parseNumOrDash(row[6]);
+            }
+            if (row[7] !== undefined) {
+                damObj.outflow = parseNumOrDash(row[7]);
+            }
+        }
+
+        function parseExcelDataToState(rows) {
+            rows.forEach(row => {
+                if (!row || row.length === 0) return;
+                const key = String(row[0] || "").trim();
+                const normalizedKey = key.replace(/\s+/g, '');
+
+                if (normalizedKey.includes("วันที่")) {
+                    if (row[1] && String(row[1]).trim() !== "") {
+                        dashboardData.reportDate = String(row[1]).trim();
+                        isManualDate = true;
+                    }
+                } else if (normalizedKey.includes("เขื่อนสิริกิติ์")) {
+                    applyRowToDamObject(dashboardData.sirikitDam, row);
+                } else if (normalizedKey.includes("ห้วยแม่เฉย")) {
+                    const dam = dashboardData.mediumDams.find(d => d.id === "huaiMaeChoei");
+                    if (dam) applyRowToDamObject(dam, row);
+                } else if (normalizedKey.includes("คลองตรอน")) {
+                    const dam = dashboardData.mediumDams.find(d => d.id === "khlongTron");
+                    if (dam) applyRowToDamObject(dam, row);
+                } else if (normalizedKey.includes("ห้วยน้ำรี")) {
+                    const dam = dashboardData.mediumDams.find(d => d.id === "huaiNamRi");
+                    if (dam) applyRowToDamObject(dam, row);
+                } else if (normalizedKey.includes("อ่างขนาดเล็ก") || normalizedKey.includes("35แห่ง")) {
+                    applyRowToDamObject(dashboardData.smallDams, row);
+                }
+            });
+        }
+
+        function downloadExcelTemplate() {
+            const s = dashboardData.sirikitDam;
+            const m1 = dashboardData.mediumDams[0];
+            const m2 = dashboardData.mediumDams[1];
+            const m3 = dashboardData.mediumDams[2];
+            const sd = dashboardData.smallDams;
+
+            const templateData = [
+                ["วันที่อัปเดต", dashboardData.reportDate, "", "", "", "", "", ""],
+                ["รายการ / ชื่ออ่างเก็บน้ำ", "ความจุ (ล้าน ลบ.ม.)", "ปริมาณน้ำเก็บกัก", "% ", "ปริมาณน้ำใช้การ", "% ", "น้ำไหลเข้า", "น้ำระบาย"],
+                ["เขื่อนสิริกิติ์", s.capacity, s.volStorage, s.pctStorage, s.volUsable, s.pctUsable, s.inflow, s.outflow],
+                ["อ่าง ฯ ห้วยแม่เฉย", m1.capacity, m1.volStorage, m1.pctStorage, m1.volUsable, m1.pctUsable, m1.inflow, m1.outflow],
+                ["อ่าง ฯ คลองตรอน", m2.capacity, m2.volStorage, m2.pctStorage, m2.volUsable, m2.pctUsable, m2.inflow, m2.outflow],
+                ["อ่าง ฯ ห้วยน้ำรี", m3.capacity, m3.volStorage, m3.pctStorage, m3.volUsable, m3.pctUsable, m3.inflow, m3.outflow],
+                ["อ่างขนาดเล็ก 35 แห่ง", "-", sd.volStorage, sd.pctStorage, sd.volUsable, sd.pctUsable, sd.inflow, sd.outflow]
+            ];
+            const ws = XLSX.utils.aoa_to_sheet(templateData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "นักศึกษา");
+            XLSX.writeFile(wb, "เเม่แบบรายงานสถานการณ์น้ำ_อุตรดิตถ์.xlsx");
+        }
+
+        // --- LIVE DATA EDITOR MODAL RENDER & ACTIONS ---
+        function renderMediumDamsEditor() {
+            const container = document.getElementById('mediumDamsEditContainer');
+            container.innerHTML = '';
+            dashboardData.mediumDams.forEach((dam, idx) => {
+                container.innerHTML += `
+                    <div class="p-3 bg-white rounded-lg border border-slate-200">
+                        <div class="font-bold text-blue-950 text-xs mb-2">${idx + 1}. ${escapeHTML(dam.name)}</div>
+                        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                            <div>
+                                <label class="block text-[11px] text-slate-500">ความจุ</label>
+                                <input type="number" step="0.01" id="editMedCap_${idx}" value="${Number(dam.capacity) || 0}" class="w-full p-1.5 border rounded text-xs font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-slate-500">ระดับเก็บกัก</label>
+                                <input type="text" id="editMedMaxLvl_${idx}" value="${escapeHTML(dam.maxLevel)}" class="w-full p-1.5 border rounded text-xs font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-slate-500">ระดับน้ำปัจจุบัน</label>
+                                <input type="text" id="editMedCurLvl_${idx}" value="${escapeHTML(dam.currentLevel)}" class="w-full p-1.5 border rounded text-xs font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-blue-700 font-semibold">น้ำเก็บกัก</label>
+                                <input type="number" step="0.01" id="editMedVolStore_${idx}" value="${Number(dam.volStorage) || 0}" class="w-full p-1.5 border rounded text-xs font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-blue-700 font-semibold">% เก็บกัก</label>
+                                <input type="number" step="0.01" id="editMedPctStore_${idx}" value="${Number(dam.pctStorage) || 0}" class="w-full p-1.5 border rounded text-xs font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-sky-700 font-semibold">น้ำใช้การ</label>
+                                <input type="number" step="0.01" id="editMedVolUse_${idx}" value="${Number(dam.volUsable) || 0}" class="w-full p-1.5 border rounded text-xs font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-sky-700 font-semibold">% ใช้การ</label>
+                                <input type="number" step="0.01" id="editMedPctUse_${idx}" value="${Number(dam.pctUsable) || 0}" class="w-full p-1.5 border rounded text-xs font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-emerald-700 font-semibold">น้ำไหลเข้า</label>
+                                <input type="number" step="0.01" id="editMedInflow_${idx}" value="${Number(dam.inflow) || 0}" class="w-full p-1.5 border rounded text-xs font-semibold">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-rose-700 font-semibold">น้ำระบาย</label>
+                                <input type="number" step="0.01" id="editMedOutflow_${idx}" value="${Number(dam.outflow) || 0}" class="w-full p-1.5 border rounded text-xs font-semibold">
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function createWeirEditRowHTML(idx, item) {
+            return `
+                <div class="weir-edit-row grid grid-cols-12 gap-2 items-center bg-white p-2 rounded border border-slate-200">
+                    <div class="col-span-1 text-center font-bold text-xs text-blue-900">${idx + 1}</div>
+                    <div class="col-span-5">
+                        <input type="text" class="weir-name-input w-full p-1.5 border rounded text-xs font-medium" value="${escapeHTML(item.name)}" placeholder="ชื่อฝาย / ปตร.">
+                    </div>
+                    <div class="col-span-3">
+                        <input type="text" class="weir-level-input w-full p-1.5 border rounded text-xs text-center" value="${escapeHTML(item.level)}" placeholder="ระดับน้ำ เช่น +247.10">
+                    </div>
+                    <div class="col-span-2">
+                        <input type="text" class="weir-flow-input w-full p-1.5 border rounded text-xs text-center font-semibold" value="${escapeHTML(item.flowRate)}" placeholder="เช่น +5.06">
+                    </div>
+                    <div class="col-span-1 text-center">
+                        <button type="button" onclick="this.closest('.weir-edit-row').remove()" class="text-rose-600 hover:text-rose-800 p-1" title="ลบรายการนี้">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderWeirsEditor() {
+            const container = document.getElementById('weirsEditContainer');
+            container.innerHTML = '';
+            dashboardData.weirsAndGates.forEach((item, idx) => {
+                container.innerHTML += createWeirEditRowHTML(idx, item);
+            });
+        }
+
+        function addWeirEditRow() {
+            if (!isAdminAuthenticated()) return;
+            const container = document.getElementById('weirsEditContainer');
+            const count = container.querySelectorAll('.weir-edit-row').length;
+            container.insertAdjacentHTML('beforeend', createWeirEditRowHTML(count, { name: "", level: "-", flowRate: "-" }));
+        }
+
+        function createMeasureEditRowHTML(idx, m) {
+            const iconCls = safeIconClass(m.icon, 'fa-check-circle');
+            return `
+                <div class="measure-edit-row flex items-center gap-2 bg-white p-2 rounded border border-slate-200">
+                    <span class="measure-num-label w-6 h-6 rounded-full bg-blue-900 text-amber-300 flex items-center justify-center font-bold text-xs flex-shrink-0">${idx + 1}</span>
+                    <input type="text" class="measure-text-input flex-1 p-1.5 border rounded text-xs font-medium text-slate-800" value="${escapeHTML(m.text)}" placeholder="ระบุข้อความมาตรการ...">
+                    <input type="hidden" class="measure-icon-input" value="${escapeHTML(iconCls)}">
+                    <button type="button" onclick="removeMeasureEditRow(this)" class="text-rose-600 hover:text-rose-800 px-2 py-1" title="ลบข้อนี้">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            `;
+        }
+
+        function renderMeasuresEditor() {
+            const container = document.getElementById('measuresEditInputs');
+            container.innerHTML = '';
+            dashboardData.droughtMeasures.forEach((m, idx) => {
+                container.innerHTML += createMeasureEditRowHTML(idx, m);
+            });
+        }
+
+        function addMeasureEditRow() {
+            if (!isAdminAuthenticated()) return;
+            const container = document.getElementById('measuresEditInputs');
+            const count = container.querySelectorAll('.measure-edit-row').length;
+            container.insertAdjacentHTML('beforeend', createMeasureEditRowHTML(count, { text: "", icon: "fa-check-circle" }));
+        }
+
+        function removeMeasureEditRow(btn) {
+            if (!isAdminAuthenticated()) return;
+            btn.closest('.measure-edit-row').remove();
+            document.querySelectorAll('#measuresEditInputs .measure-num-label').forEach((el, i) => {
+                el.textContent = i + 1;
+            });
+        }
+
+        function createMachineryEditRowHTML(m) {
+            const iconCls = safeIconClass(m.icon, 'fa-gears');
+            const bgCls = safeGradientClass(m.bg, '');
+            return `
+                <div class="machinery-edit-row grid grid-cols-12 gap-2 items-center bg-white p-2 rounded border border-slate-200">
+                    <div class="col-span-6">
+                        <input type="text" class="mac-name-input w-full p-1.5 border rounded text-xs font-semibold text-slate-800" value="${escapeHTML(m.name)}" placeholder="เช่น เครื่องสูบน้ำ">
+                    </div>
+                    <div class="col-span-2">
+                        <input type="number" min="0" class="mac-count-input w-full p-1.5 border rounded text-xs font-bold text-center text-blue-900" value="${Number(m.count) || 0}">
+                    </div>
+                    <div class="col-span-3">
+                        <input type="text" class="mac-unit-input w-full p-1.5 border rounded text-xs text-center" value="${escapeHTML(m.unit)}" placeholder="เช่น เครื่อง, คัน">
+                    </div>
+                    <div class="col-span-1 text-center">
+                        <button type="button" onclick="this.closest('.machinery-edit-row').remove()" class="text-rose-600 hover:text-rose-800 p-1" title="ลบรายการนี้">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                    <input type="hidden" class="mac-icon-input" value="${escapeHTML(iconCls)}">
+                    <input type="hidden" class="mac-bg-input" value="${escapeHTML(bgCls)}">
+                </div>
+            `;
+        }
+
+        function renderMachineryEditor() {
+            const container = document.getElementById('machineryEditInputs');
+            container.innerHTML = '';
+            dashboardData.machinery.forEach(m => {
+                container.innerHTML += createMachineryEditRowHTML(m);
+            });
+        }
+
+        function addMachineryEditRow() {
+            if (!isAdminAuthenticated()) return;
+            const container = document.getElementById('machineryEditInputs');
+            container.insertAdjacentHTML('beforeend', createMachineryEditRowHTML({ name: "", count: 1, unit: "คัน", icon: "fa-gears", bg: "" }));
+        }
+
+        function openDataEditorModal(focusSection = null) {
+            requireAdmin(() => {
+                document.getElementById('editReportDate').value = isManualDate ? dashboardData.reportDate : '';
+                document.getElementById('editMeasuresTitle').value = dashboardData.measuresTitle;
+
+                const s = dashboardData.sirikitDam;
+                document.getElementById('inputSirikitCap').value = s.capacity;
+                document.getElementById('inputSirikitMaxLvl').value = s.maxLevel;
+                document.getElementById('inputSirikitCurLvl').value = s.currentLevel;
+                document.getElementById('inputSirikitVolStore').value = s.volStorage;
+                document.getElementById('inputSirikitPctStore').value = s.pctStorage;
+                document.getElementById('inputSirikitVolUse').value = s.volUsable;
+                document.getElementById('inputSirikitPctUse').value = s.pctUsable;
+                document.getElementById('inputSirikitInflow').value = s.inflow;
+                document.getElementById('inputSirikitOutflow').value = s.outflow;
+
+                const sd = dashboardData.smallDams;
+                document.getElementById('inputSmallDamStore').value = sd.volStorage;
+                document.getElementById('inputSmallDamPctStore').value = sd.pctStorage;
+                document.getElementById('inputSmallDamUse').value = sd.volUsable;
+                document.getElementById('inputSmallDamPctUse').value = sd.pctUsable;
+
+                renderMediumDamsEditor();
+                renderWeirsEditor();
+                renderMeasuresEditor();
+                renderMachineryEditor();
+
+                document.getElementById('dataEditorModal').classList.remove('hidden');
+
+                if (focusSection === 'measures') {
+                    setTimeout(() => document.getElementById('sectionEditMeasures').scrollIntoView({ behavior: 'smooth' }), 100);
+                } else if (focusSection === 'machinery') {
+                    setTimeout(() => document.getElementById('sectionEditMachinery').scrollIntoView({ behavior: 'smooth' }), 100);
+                } else {
+                    document.getElementById('modalScrollBody').scrollTop = 0;
+                }
+            });
+        }
+
+        function closeDataEditorModal() {
+            document.getElementById('dataEditorModal').classList.add('hidden');
+        }
+
+        async function saveModalDataChanges() {
+            if (!isAdminAuthenticated()) {
+                closeDataEditorModal();
+                openAdminLoginModal();
+                showToast("เฉพาะแอดมินเท่านั้นที่สามารถบันทึกการเปลี่ยนแปลงได้", "warn");
+                return;
+            }
+
+            const editedDate = document.getElementById('editReportDate').value.trim();
+            if (editedDate === "") {
+                isManualDate = false;
+                dashboardData.reportDate = getRealTimeThaiDate();
+            } else {
+                isManualDate = true;
+                dashboardData.reportDate = editedDate;
+            }
+
+            const editedMeasuresTitle = document.getElementById('editMeasuresTitle').value.trim();
+            if (editedMeasuresTitle !== "") {
+                dashboardData.measuresTitle = editedMeasuresTitle;
+            }
+
+            // บันทึกเขื่อนสิริกิติ์
+            dashboardData.sirikitDam.capacity = Math.max(0, parseFloat(document.getElementById('inputSirikitCap').value) || 0);
+            dashboardData.sirikitDam.maxLevel = document.getElementById('inputSirikitMaxLvl').value;
+            dashboardData.sirikitDam.currentLevel = document.getElementById('inputSirikitCurLvl').value;
+            dashboardData.sirikitDam.volStorage = Math.max(0, parseFloat(document.getElementById('inputSirikitVolStore').value) || 0);
+            dashboardData.sirikitDam.pctStorage = Math.min(100, Math.max(0, parseFloat(document.getElementById('inputSirikitPctStore').value) || 0));
+            dashboardData.sirikitDam.volUsable = Math.max(0, parseFloat(document.getElementById('inputSirikitVolUse').value) || 0);
+            dashboardData.sirikitDam.pctUsable = Math.min(100, Math.max(0, parseFloat(document.getElementById('inputSirikitPctUse').value) || 0));
+            dashboardData.sirikitDam.inflow = Math.max(0, parseFloat(document.getElementById('inputSirikitInflow').value) || 0);
+            dashboardData.sirikitDam.outflow = Math.max(0, parseFloat(document.getElementById('inputSirikitOutflow').value) || 0);
+
+            // บันทึกอ่างขนาดกลาง
+            dashboardData.mediumDams.forEach((dam, idx) => {
+                dam.capacity = Math.max(0, parseFloat(document.getElementById(`editMedCap_${idx}`).value) || 0);
+                dam.maxLevel = document.getElementById(`editMedMaxLvl_${idx}`).value;
+                dam.currentLevel = document.getElementById(`editMedCurLvl_${idx}`).value;
+                dam.volStorage = Math.max(0, parseFloat(document.getElementById(`editMedVolStore_${idx}`).value) || 0);
+                dam.pctStorage = Math.min(100, Math.max(0, parseFloat(document.getElementById(`editMedPctStore_${idx}`).value) || 0));
+                dam.volUsable = Math.max(0, parseFloat(document.getElementById(`editMedVolUse_${idx}`).value) || 0);
+                dam.pctUsable = Math.min(100, Math.max(0, parseFloat(document.getElementById(`editMedPctUse_${idx}`).value) || 0));
+                dam.inflow = Math.max(0, parseFloat(document.getElementById(`editMedInflow_${idx}`).value) || 0);
+                dam.outflow = Math.max(0, parseFloat(document.getElementById(`editMedOutflow_${idx}`).value) || 0);
+            });
+
+            // บันทึกอ่างขนาดเล็ก
+            dashboardData.smallDams.volStorage = Math.max(0, parseFloat(document.getElementById('inputSmallDamStore').value) || 0);
+            dashboardData.smallDams.pctStorage = Math.min(100, Math.max(0, parseFloat(document.getElementById('inputSmallDamPctStore').value) || 0));
+            dashboardData.smallDams.volUsable = Math.max(0, parseFloat(document.getElementById('inputSmallDamUse').value) || 0);
+            dashboardData.smallDams.pctUsable = Math.min(100, Math.max(0, parseFloat(document.getElementById('inputSmallDamPctUse').value) || 0));
+
+            // บันทึก ปตร. และฝาย
+            const updatedWeirs = [];
+            document.querySelectorAll('#weirsEditContainer .weir-edit-row').forEach((row, idx) => {
+                const name = row.querySelector('.weir-name-input').value.trim();
+                const level = row.querySelector('.weir-level-input').value.trim() || "-";
+                const flowRate = row.querySelector('.weir-flow-input').value.trim() || "-";
+                if (name !== "") {
+                    updatedWeirs.push({ id: idx + 1, name, level, flowRate });
+                }
+            });
+            dashboardData.weirsAndGates = updatedWeirs;
+
+            // บันทึกรายการมาตรการ
+            const updatedMeasures = [];
+            document.querySelectorAll('#measuresEditInputs .measure-edit-row').forEach((row, idx) => {
+                const text = row.querySelector('.measure-text-input').value.trim();
+                const icon = safeIconClass(row.querySelector('.measure-icon-input').value, "fa-check-circle");
+                if (text !== "") {
+                    updatedMeasures.push({ num: idx + 1, text, icon });
+                }
+            });
+            dashboardData.droughtMeasures = updatedMeasures;
+
+            // บันทึกข้อมูลเครื่องจักร - เครื่องมือ
+            const updatedMachinery = [];
+            document.querySelectorAll('#machineryEditInputs .machinery-edit-row').forEach(row => {
+                const name = row.querySelector('.mac-name-input').value.trim();
+                const count = Math.max(0, parseInt(row.querySelector('.mac-count-input').value) || 0);
+                const unit = row.querySelector('.mac-unit-input').value.trim() || "รายการ";
+                const icon = safeIconClass(row.querySelector('.mac-icon-input').value, "fa-gears");
+                const bg = safeGradientClass(row.querySelector('.mac-bg-input').value, "");
+                if (name !== "") {
+                    updatedMachinery.push({ name, count, unit, icon, bg });
+                }
+            });
+            dashboardData.machinery = updatedMachinery;
+
+            const saved = await saveToCloud();
+            renderDashboard();
+            closeDataEditorModal();
+            if (saved) {
+                showToast("บันทึกและเผยแพร่ข้อมูลใหม่เรียบร้อยแล้ว!");
+            }
+        }
+
+        function showToast(msg, type = "success") {
+            const toast = document.createElement('div');
+            const colorClass = type === "warn" ? "bg-amber-600 text-white" : "bg-emerald-600 text-white";
+            const iconClass = type === "warn" ? "fa-triangle-exclamation" : "fa-circle-check";
+            toast.className = `fixed bottom-5 right-5 ${colorClass} px-4 py-2.5 rounded-xl shadow-2xl font-medium text-sm flex items-center space-x-2 z-50`;
+            toast.innerHTML = `<i class="fa-solid ${iconClass}"></i> <span>${escapeHTML(msg)}</span>`;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 2800);
+        }
+
+        window.onload = function() {
+            applyAdminPermissionsUI();
+            loadSharedDashboardData();
+        };
+    </script>
+</body>
+</html>
