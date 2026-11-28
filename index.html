@@ -718,14 +718,12 @@
     <!-- JAVASCRIPT LOGIC, ADMIN AUTH, CLOUD SYNC & MAP -->
     <script>
         // --- CLOUD SYNC (FIREBASE REALTIME DATABASE) ---
-        // นำ URL ของ Firebase Realtime Database มาใส่ตรงนี้ (ไม่ต้องมี / ต่อท้าย)
         const FIREBASE_DB_URL = "https://uttaradit-water-default-rtdb.asia-southeast1.firebasedatabase.app/";
 
         // --- ADMIN AUTHENTICATION (SHA-256 HASH) ---
-        // รหัสผ่านแอดมินเริ่มต้น: admin1234
-        // SHA-256 ของ "admin1234": c775e7b757ede630cd0aa1113bd102661ab38829ca52a6422ab782862f268646
         const EFFECTIVE_ADMIN_HASH = "e5fe57febf74679508776ab5da1e235051ff7e1553ff56babb3c782e8b735535";
         const ADMIN_SESSION_KEY = "uttaradit_admin_session_hash";
+        const FALLBACK_IMG = "https://placehold.co/600x400/004282/ffffff?text=UTTARADIT+WATER";
 
         async function sha256Hex(text) {
             const encoder = new TextEncoder();
@@ -854,10 +852,35 @@
         }
 
         function escapeHTML(str) {
-            if (typeof str !== 'string') return String(str);
+            if (typeof str !== 'string') return String(str ?? '');
             return str.replace(/[&<>'"]/g,
                 tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
             );
+        }
+
+        function safeUrl(url, fallback = FALLBACK_IMG) {
+            if (typeof url !== 'string') return fallback;
+            const trimmed = url.trim();
+            if (/^https:\/\//i.test(trimmed)) return trimmed;
+            if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-z0-9+/=]+$/i.test(trimmed)) return trimmed;
+            return fallback;
+        }
+
+        function safeIconClass(iconName, fallback = 'fa-check-circle') {
+            if (typeof iconName !== 'string') return fallback;
+            const cleaned = iconName.trim();
+            return /^fa-[a-z0-9-]+$/i.test(cleaned) ? cleaned : fallback;
+        }
+
+        function safeGradientClass(bgClass, fallback = "from-blue-600 to-indigo-700") {
+            if (typeof bgClass !== 'string') return fallback;
+            const cleaned = bgClass.trim();
+            return /^[a-z0-9\s-]+$/i.test(cleaned) ? cleaned : fallback;
+        }
+
+        function safeHexColor(colorStr, fallback = "#004282") {
+            if (typeof colorStr !== 'string') return fallback;
+            return /^#[0-9a-fA-F]{6}$/.test(colorStr.trim()) ? colorStr.trim() : fallback;
         }
 
         function getRealTimeThaiDate() {
@@ -981,12 +1004,14 @@
         let isManualDate = false;
 
         function mergeCloudPayload(cloudData) {
+            if (!cloudData || typeof cloudData !== 'object') return;
             dashboardData = {
                 ...defaultDashboardData,
-                ...cloudData,
-                sirikitDam: { ...defaultDashboardData.sirikitDam, ...(cloudData.sirikitDam || {}) },
-                smallDams: { ...defaultDashboardData.smallDams, ...(cloudData.smallDams || {}) },
-                mediumDams: Array.isArray(cloudData.mediumDams) ? cloudData.mediumDams : defaultDashboardData.mediumDams,
+                reportDate: typeof cloudData.reportDate === 'string' && cloudData.reportDate.trim() ? cloudData.reportDate.trim() : defaultDashboardData.reportDate,
+                measuresTitle: typeof cloudData.measuresTitle === 'string' && cloudData.measuresTitle.trim() ? cloudData.measuresTitle.trim() : defaultDashboardData.measuresTitle,
+                sirikitDam: { ...defaultDashboardData.sirikitDam, ...(cloudData.sirikitDam && typeof cloudData.sirikitDam === 'object' ? cloudData.sirikitDam : {}) },
+                smallDams: { ...defaultDashboardData.smallDams, ...(cloudData.smallDams && typeof cloudData.smallDams === 'object' ? cloudData.smallDams : {}) },
+                mediumDams: Array.isArray(cloudData.mediumDams) && cloudData.mediumDams.length > 0 ? cloudData.mediumDams : defaultDashboardData.mediumDams,
                 weirsAndGates: Array.isArray(cloudData.weirsAndGates) ? cloudData.weirsAndGates : defaultDashboardData.weirsAndGates,
                 droughtMeasures: Array.isArray(cloudData.droughtMeasures) ? cloudData.droughtMeasures : defaultDashboardData.droughtMeasures,
                 waterManagementPillars: Array.isArray(cloudData.waterManagementPillars) ? cloudData.waterManagementPillars : defaultDashboardData.waterManagementPillars,
@@ -1105,7 +1130,7 @@
                     googleMapsUrl: "https://www.google.com/maps/search/?api=1&query=17.888626,100.352428"
                 },
                 {
-                    id: 6,
+                    id: 4,
                     name: "โครงการชลประทานอุตรดิตถ์ - ต.งิ้วงาม อ.เมืองอุตรดิตถ์",
                     short: "โครงการชลประทานอุตรดิตถ์",
                     address: "ทางหลวงจังหวัดหมายเลข 1045 ต.งิ้วงาม อ.เมืองอุตรดิตถ์ จ.อุตรดิตถ์ 53000",
@@ -1120,8 +1145,8 @@
         }
 
         function createPinIcon(loc, isHighlighted) {
-            const baseColor = loc.color || '#1d4ed8';
-            const iconClass = loc.iconClass || 'fa-droplet';
+            const baseColor = safeHexColor(loc.color, '#1d4ed8');
+            const iconClass = safeIconClass(loc.iconClass, 'fa-droplet');
             const bgColor = isHighlighted ? '#f59e0b' : baseColor;
             const ringColor = isHighlighted ? 'rgba(245, 158, 11, 0.45)' : 'rgba(29, 78, 216, 0.25)';
             const scale = isHighlighted ? 'scale(1.28)' : 'scale(1)';
@@ -1209,7 +1234,12 @@
             if (pillsContainer) pillsContainer.innerHTML = '';
 
             mapLocations.forEach((loc, idx) => {
-                const mapsLink = loc.googleMapsUrl || `https://www.google.com/maps/search/?api=1&query=${loc.lat},${loc.lng}`;
+                const defaultMapsUrl = `https://www.google.com/maps/search/?api=1&query=${Number(loc.lat)},${Number(loc.lng)}`;
+                const mapsLink = safeUrl(loc.googleMapsUrl, defaultMapsUrl);
+                const imgUrl = safeUrl(loc.image, FALLBACK_IMG);
+                const iconCls = safeIconClass(loc.iconClass, 'fa-droplet');
+                const pinColor = safeHexColor(loc.color, '#004282');
+
                 const marker = L.marker([loc.lat, loc.lng], { icon: createPinIcon(loc, false) })
                     .addTo(mapMarkersLayer)
                     .bindPopup(`
@@ -1218,10 +1248,10 @@
                             <div style="font-size:11px; color:#334155; line-height:1.4; margin-bottom:4px;">
                                 <b>ที่อยู่:</b> ${escapeHTML(loc.address || "-")}
                             </div>
-                            <img src="${escapeHTML(loc.image)}" alt="${escapeHTML(loc.short)}" onerror="this.src='https://placehold.co/300x200/004282/ffffff?text=LOCATION'">
-                            <span style="font-size:11px; color:#475569; display:block; margin-top:4px;">พิกัด GPS: ${loc.lat}, ${loc.lng}</span>
+                            <img src="${escapeHTML(imgUrl)}" alt="${escapeHTML(loc.short)}" onerror="this.src='https://placehold.co/300x200/004282/ffffff?text=LOCATION'">
+                            <span style="font-size:11px; color:#475569; display:block; margin-top:4px;">พิกัด GPS: ${escapeHTML(String(loc.lat))}, ${escapeHTML(String(loc.lng))}</span>
                             <div style="display:flex; gap:10px; margin-top:6px; font-size:11px; font-weight:600;">
-                                <a href="${escapeHTML(loc.image)}" target="_blank" rel="noopener noreferrer" style="color:#0284c7; text-decoration:underline;">เปิดลิงก์รูป</a>
+                                <a href="${escapeHTML(imgUrl)}" target="_blank" rel="noopener noreferrer" style="color:#0284c7; text-decoration:underline;">เปิดลิงก์รูป</a>
                                 <a href="${escapeHTML(mapsLink)}" target="_blank" rel="noopener noreferrer" style="color:#15803d; text-decoration:underline;">เปิดใน Google Maps</a>
                             </div>
                         </div>
@@ -1232,7 +1262,7 @@
                 if (pillsContainer) {
                     pillsContainer.innerHTML += `
                         <button type="button" onclick="highlightMapLocation(${idx}, true)" class="map-loc-pill px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-900 border border-slate-200 transition cursor-pointer flex items-center gap-1.5">
-                            <i class="fa-solid ${loc.iconClass}" style="color:${loc.color};"></i>
+                            <i class="fa-solid ${iconCls}" style="color:${pinColor};"></i>
                             <span>${escapeHTML(loc.short)}</span>
                         </button>
                     `;
@@ -1471,10 +1501,14 @@
             document.getElementById('displayMeasuresTitle').textContent = escapeHTML(dashboardData.measuresTitle);
 
             const s = dashboardData.sirikitDam;
-            document.getElementById('sirikitName').textContent = s.name;
+            const sirikitImgEl = document.getElementById('sirikitImg');
+            if (sirikitImgEl && s.image) {
+                sirikitImgEl.src = safeUrl(s.image, sirikitImgEl.src);
+            }
+            document.getElementById('sirikitName').textContent = escapeHTML(s.name);
             document.getElementById('sirikitCapacity').textContent = formatNum(s.capacity);
-            document.getElementById('sirikitMaxLevel').textContent = s.maxLevel;
-            document.getElementById('sirikitCurrentLevel').textContent = s.currentLevel;
+            document.getElementById('sirikitMaxLevel').textContent = escapeHTML(s.maxLevel);
+            document.getElementById('sirikitCurrentLevel').textContent = escapeHTML(s.currentLevel);
             document.getElementById('sirikitVolStorage').textContent = formatNum(s.volStorage);
             document.getElementById('sirikitPctStorage').textContent = formatNum(s.pctStorage);
             document.getElementById('sirikitVolUsable').textContent = formatNum(s.volUsable);
@@ -1485,6 +1519,7 @@
             const medContainer = document.getElementById('mediumDamsContainer');
             medContainer.innerHTML = '';
             dashboardData.mediumDams.forEach((dam, index) => {
+                const damImg = safeUrl(dam.image, FALLBACK_IMG);
                 medContainer.innerHTML += `
                     <div class="kpi-card p-3 flex flex-col justify-between border-t-4 border-blue-800">
                         <div>
@@ -1496,7 +1531,7 @@
                             </div>
                             <div class="flex items-center gap-2 mb-3">
                                 <div class="w-2/5 h-20 bg-slate-200 rounded-lg overflow-hidden flex-shrink-0 shadow-sm">
-                                    <img src="${escapeHTML(dam.image)}" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/300x200/004282/ffffff?text=DAM'">
+                                    <img src="${escapeHTML(damImg)}" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/300x200/004282/ffffff?text=DAM'">
                                 </div>
                                 <div class="w-3/5 text-[11px] space-y-1 text-slate-600 font-medium">
                                     <div class="flex justify-between border-b border-slate-100 pb-0.5">
@@ -1563,11 +1598,12 @@
             const measuresContainer = document.getElementById('measuresContainer');
             measuresContainer.innerHTML = '';
             dashboardData.droughtMeasures.forEach((m, idx) => {
+                const iconCls = safeIconClass(m.icon, 'fa-check-circle');
                 measuresContainer.innerHTML += `
                     <div class="flex items-center space-x-2.5 p-1.5 rounded-lg hover:bg-slate-50 transition border border-slate-100">
                         <div class="w-6 h-6 rounded-full bg-blue-900 text-amber-300 flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-sm">${idx + 1}</div>
                         <div class="flex-1 text-slate-800 font-medium text-xs leading-tight">${escapeHTML(m.text)}</div>
-                        <i class="fa-solid ${escapeHTML(m.icon || 'fa-check-circle')} text-blue-600/70 text-xs flex-shrink-0"></i>
+                        <i class="fa-solid ${iconCls} text-blue-600/70 text-xs flex-shrink-0"></i>
                     </div>
                 `;
             });
@@ -1578,7 +1614,7 @@
                 mgmtContainer.innerHTML += `
                     <div class="bg-slate-800/60 p-2.5 rounded-lg border border-emerald-800/80">
                         <div class="flex items-center space-x-2 mb-1">
-                            <span class="w-5 h-5 rounded-full bg-amber-400 text-emerald-950 font-bold flex items-center justify-center text-xs">${p.num}</span>
+                            <span class="w-5 h-5 rounded-full bg-amber-400 text-emerald-950 font-bold flex items-center justify-center text-xs">${escapeHTML(String(p.num))}</span>
                             <h5 class="font-bold text-amber-300 text-xs sm:text-sm">${escapeHTML(p.title)}</h5>
                         </div>
                         <p class="text-[11px] text-slate-300 pl-7 leading-normal">${escapeHTML(p.desc)}</p>
@@ -1600,14 +1636,14 @@
             dashboardData.machinery.forEach((m, idx) => {
                 const countVal = Number(m.count) || 0;
                 totalMacCount += countVal;
-                const cardBg = m.bg || bgPalette[idx % bgPalette.length];
-                const cardIcon = m.icon || "fa-gears";
+                const cardBg = safeGradientClass(m.bg, bgPalette[idx % bgPalette.length]);
+                const cardIcon = safeIconClass(m.icon, "fa-gears");
                 macContainer.innerHTML += `
-                    <div class="bg-gradient-to-r ${escapeHTML(cardBg)} p-3.5 rounded-xl shadow border border-white/15 flex flex-col justify-between relative overflow-hidden group h-full min-h-[96px]">
+                    <div class="bg-gradient-to-r ${cardBg} p-3.5 rounded-xl shadow border border-white/15 flex flex-col justify-between relative overflow-hidden group h-full min-h-[96px]">
                         <div class="flex justify-between items-start gap-2 z-10">
                             <span class="text-xs sm:text-sm font-semibold text-white leading-snug">${escapeHTML(m.name)}</span>
                             <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center flex-shrink-0">
-                                <i class="fa-solid ${escapeHTML(cardIcon)} text-amber-300 text-base"></i>
+                                <i class="fa-solid ${cardIcon} text-amber-300 text-base"></i>
                             </div>
                         </div>
                         <div class="mt-3 pt-2 border-t border-white/10 flex items-baseline justify-between z-10">
@@ -1767,7 +1803,7 @@
                         <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
                             <div>
                                 <label class="block text-[11px] text-slate-500">ความจุ</label>
-                                <input type="number" step="0.01" id="editMedCap_${idx}" value="${dam.capacity}" class="w-full p-1.5 border rounded text-xs font-semibold">
+                                <input type="number" step="0.01" id="editMedCap_${idx}" value="${Number(dam.capacity) || 0}" class="w-full p-1.5 border rounded text-xs font-semibold">
                             </div>
                             <div>
                                 <label class="block text-[11px] text-slate-500">ระดับเก็บกัก</label>
@@ -1779,27 +1815,27 @@
                             </div>
                             <div>
                                 <label class="block text-[11px] text-blue-700 font-semibold">น้ำเก็บกัก</label>
-                                <input type="number" step="0.01" id="editMedVolStore_${idx}" value="${dam.volStorage}" class="w-full p-1.5 border rounded text-xs font-semibold">
+                                <input type="number" step="0.01" id="editMedVolStore_${idx}" value="${Number(dam.volStorage) || 0}" class="w-full p-1.5 border rounded text-xs font-semibold">
                             </div>
                             <div>
                                 <label class="block text-[11px] text-blue-700 font-semibold">% เก็บกัก</label>
-                                <input type="number" step="0.01" id="editMedPctStore_${idx}" value="${dam.pctStorage}" class="w-full p-1.5 border rounded text-xs font-semibold">
+                                <input type="number" step="0.01" id="editMedPctStore_${idx}" value="${Number(dam.pctStorage) || 0}" class="w-full p-1.5 border rounded text-xs font-semibold">
                             </div>
                             <div>
                                 <label class="block text-[11px] text-sky-700 font-semibold">น้ำใช้การ</label>
-                                <input type="number" step="0.01" id="editMedVolUse_${idx}" value="${dam.volUsable}" class="w-full p-1.5 border rounded text-xs font-semibold">
+                                <input type="number" step="0.01" id="editMedVolUse_${idx}" value="${Number(dam.volUsable) || 0}" class="w-full p-1.5 border rounded text-xs font-semibold">
                             </div>
                             <div>
                                 <label class="block text-[11px] text-sky-700 font-semibold">% ใช้การ</label>
-                                <input type="number" step="0.01" id="editMedPctUse_${idx}" value="${dam.pctUsable}" class="w-full p-1.5 border rounded text-xs font-semibold">
+                                <input type="number" step="0.01" id="editMedPctUse_${idx}" value="${Number(dam.pctUsable) || 0}" class="w-full p-1.5 border rounded text-xs font-semibold">
                             </div>
                             <div>
                                 <label class="block text-[11px] text-emerald-700 font-semibold">น้ำไหลเข้า</label>
-                                <input type="number" step="0.01" id="editMedInflow_${idx}" value="${dam.inflow}" class="w-full p-1.5 border rounded text-xs font-semibold">
+                                <input type="number" step="0.01" id="editMedInflow_${idx}" value="${Number(dam.inflow) || 0}" class="w-full p-1.5 border rounded text-xs font-semibold">
                             </div>
                             <div>
                                 <label class="block text-[11px] text-rose-700 font-semibold">น้ำระบาย</label>
-                                <input type="number" step="0.01" id="editMedOutflow_${idx}" value="${dam.outflow}" class="w-full p-1.5 border rounded text-xs font-semibold">
+                                <input type="number" step="0.01" id="editMedOutflow_${idx}" value="${Number(dam.outflow) || 0}" class="w-full p-1.5 border rounded text-xs font-semibold">
                             </div>
                         </div>
                     </div>
@@ -1845,11 +1881,12 @@
         }
 
         function createMeasureEditRowHTML(idx, m) {
+            const iconCls = safeIconClass(m.icon, 'fa-check-circle');
             return `
                 <div class="measure-edit-row flex items-center gap-2 bg-white p-2 rounded border border-slate-200">
                     <span class="measure-num-label w-6 h-6 rounded-full bg-blue-900 text-amber-300 flex items-center justify-center font-bold text-xs flex-shrink-0">${idx + 1}</span>
                     <input type="text" class="measure-text-input flex-1 p-1.5 border rounded text-xs font-medium text-slate-800" value="${escapeHTML(m.text)}" placeholder="ระบุข้อความมาตรการ...">
-                    <input type="hidden" class="measure-icon-input" value="${escapeHTML(m.icon || 'fa-check-circle')}">
+                    <input type="hidden" class="measure-icon-input" value="${escapeHTML(iconCls)}">
                     <button type="button" onclick="removeMeasureEditRow(this)" class="text-rose-600 hover:text-rose-800 px-2 py-1" title="ลบข้อนี้">
                         <i class="fa-solid fa-trash"></i>
                     </button>
@@ -1881,6 +1918,8 @@
         }
 
         function createMachineryEditRowHTML(m) {
+            const iconCls = safeIconClass(m.icon, 'fa-gears');
+            const bgCls = safeGradientClass(m.bg, '');
             return `
                 <div class="machinery-edit-row grid grid-cols-12 gap-2 items-center bg-white p-2 rounded border border-slate-200">
                     <div class="col-span-6">
@@ -1897,8 +1936,8 @@
                             <i class="fa-solid fa-trash"></i>
                         </button>
                     </div>
-                    <input type="hidden" class="mac-icon-input" value="${escapeHTML(m.icon || 'fa-gears')}">
-                    <input type="hidden" class="mac-bg-input" value="${escapeHTML(m.bg || '')}">
+                    <input type="hidden" class="mac-icon-input" value="${escapeHTML(iconCls)}">
+                    <input type="hidden" class="mac-bg-input" value="${escapeHTML(bgCls)}">
                 </div>
             `;
         }
@@ -2028,7 +2067,7 @@
             const updatedMeasures = [];
             document.querySelectorAll('#measuresEditInputs .measure-edit-row').forEach((row, idx) => {
                 const text = row.querySelector('.measure-text-input').value.trim();
-                const icon = row.querySelector('.measure-icon-input').value || "fa-check-circle";
+                const icon = safeIconClass(row.querySelector('.measure-icon-input').value, "fa-check-circle");
                 if (text !== "") {
                     updatedMeasures.push({ num: idx + 1, text, icon });
                 }
@@ -2041,8 +2080,8 @@
                 const name = row.querySelector('.mac-name-input').value.trim();
                 const count = Math.max(0, parseInt(row.querySelector('.mac-count-input').value) || 0);
                 const unit = row.querySelector('.mac-unit-input').value.trim() || "รายการ";
-                const icon = row.querySelector('.mac-icon-input').value || "fa-gears";
-                const bg = row.querySelector('.mac-bg-input').value || "";
+                const icon = safeIconClass(row.querySelector('.mac-icon-input').value, "fa-gears");
+                const bg = safeGradientClass(row.querySelector('.mac-bg-input').value, "");
                 if (name !== "") {
                     updatedMachinery.push({ name, count, unit, icon, bg });
                 }
